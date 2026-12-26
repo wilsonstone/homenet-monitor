@@ -1,0 +1,23 @@
+# Binaries & build artifacts
+bin/
+dist/
+*.exe
+*.out
+
+# Local runtime data & SQLite WAL files
+data/
+*.db
+*.db-wal
+*.db-shm
+.env
+
+# Frontend
+web/node_modules/
+web/dist/*
+!web/dist/.gitkeep
+
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
+*.log

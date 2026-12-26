@@ -1,0 +1,42 @@
+services:
+  homenet-monitor:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: homenet-monitor:0.1.0-phase1
+    container_name: homenet-monitor
+    restart: unless-stopped
+    # 安全要求：
+    # 1. 严禁使用 privileged: true，仅按需授予 NET_RAW 用于原始 ICMP 探测
+    # 2. 默认仅映射宿主机 127.0.0.1:8080；如需局域网访问请在 .env 中显式修改 HOMENET_BIND_HOST 为局域网 IP
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_RAW
+    sysctls:
+      - net.ipv4.ping_group_range=0 2147483647
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "${HOMENET_BIND_HOST:-127.0.0.1}:${HOMENET_PORT:-8080}:8080"
+    environment:
+      TZ: ${TZ:-Asia/Shanghai}
+      HOMENET_LISTEN: "0.0.0.0:8080"
+      HOMENET_DATA_DIR: "/data"
+      HOMENET_LOG_LEVEL: ${HOMENET_LOG_LEVEL:-info}
+      HOMENET_MAX_CONCURRENT_PROBES: ${HOMENET_MAX_CONCURRENT_PROBES:-40}
+      HOMENET_SECRET_KEY: ${HOMENET_SECRET_KEY:-}
+      HOMENET_ADMIN_PASSWORD: ${HOMENET_ADMIN_PASSWORD:-}
+    volumes:
+      - ./data:/data
+    # 日志大小限制，防止长期运行撑爆家庭小主机磁盘
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # 资源保护上限
+    deploy:
+      resources:
+        limits:
+          memory: 384M
