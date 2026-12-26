@@ -12,7 +12,7 @@
       type="info"
       :closable="false"
       show-icon
-      :title="`本模块属于「${meta.phase}」交付范围，当前阶段（Phase 1 MVP）未启用虚假演示数据。`"
+      :title="`本模块属于「${meta.phase}」交付范围，当前版本（${version}）未启用虚假演示数据。`"
       style="margin-bottom: 14px"
     />
 
@@ -31,7 +31,7 @@ import { useRoute } from 'vue-router'
 import { api } from '@/api/client'
 
 const route = useRoute()
-const version = ref('0.1.0-phase1')
+const version = ref('0.2.0-phase2')
 
 const modules: Record<string, { title: string; phase: string; desc: string; items: string[] }> = {
   routing: {

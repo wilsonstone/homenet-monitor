@@ -115,8 +115,8 @@ const recentWaterfall = computed(() => records.value.slice(-15))
 
 const waterfallOption = computed<EChartsOption>(() => {
   const isDark = app.dark
-  const textColor = isDark ? '#9da7b3' : '#475569'
-  const gridColor = isDark ? 'rgba(118,131,144,0.18)' : 'rgba(148,163,184,0.28)'
+  const textColor = isDark ? '#95a7be' : '#475569'
+  const gridColor = isDark ? 'rgba(148,168,198,0.13)' : 'rgba(100,116,139,0.2)'
   const list = recentWaterfall.value
   const labels = list.map((r) => {
     let host = r.url
@@ -126,26 +126,34 @@ const waterfallOption = computed<EChartsOption>(() => {
 
   return {
     animation: false,
-    tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
-    legend: { top: 0, textStyle: { color: textColor, fontSize: 11 } },
+    tooltip: {
+      trigger: 'axis',
+      axisPointer: { type: 'shadow' },
+      backgroundColor: isDark ? '#141c2a' : '#ffffff',
+      borderColor: isDark ? '#2c3c54' : '#cbd5e1',
+      textStyle: { color: isDark ? '#eef3f9' : '#0c1421', fontSize: 12.5 },
+    },
+    legend: { top: 0, textStyle: { color: textColor, fontSize: 12 } },
     grid: { top: 30, left: 175, right: 42, bottom: 26 },
     xAxis: {
       type: 'value',
       name: 'ms',
-      axisLabel: { color: textColor, fontSize: 11 },
+      nameTextStyle: { color: textColor, fontSize: 11.5 },
+      axisLabel: { color: textColor, fontSize: 11.5 },
       splitLine: { lineStyle: { color: gridColor } },
     },
     yAxis: {
       type: 'category',
       data: labels,
-      axisLabel: { color: textColor, fontSize: 11 },
+      axisLabel: { color: textColor, fontSize: 11.5 },
+      axisLine: { lineStyle: { color: gridColor } },
     },
     series: [
       { name: 'DNS', type: 'bar', stack: 'total', itemStyle: { color: '#38bdf8' }, data: list.map((r) => r.dns_ms) },
-      { name: 'TCP', type: 'bar', stack: 'total', itemStyle: { color: '#3b82f6' }, data: list.map((r) => r.tcp_ms) },
-      { name: 'TLS', type: 'bar', stack: 'total', itemStyle: { color: '#a855f7' }, data: list.map((r) => r.tls_ms) },
+      { name: 'TCP', type: 'bar', stack: 'total', itemStyle: { color: '#06b6d4' }, data: list.map((r) => r.tcp_ms) },
+      { name: 'TLS', type: 'bar', stack: 'total', itemStyle: { color: '#8b5cf6' }, data: list.map((r) => r.tls_ms) },
       { name: 'TTFB', type: 'bar', stack: 'total', itemStyle: { color: '#f59e0b' }, data: list.map((r) => r.ttfb_ms) },
-      { name: '下载', type: 'bar', stack: 'total', itemStyle: { color: '#22c55e' }, data: list.map((r) => r.download_ms) },
+      { name: '下载', type: 'bar', stack: 'total', itemStyle: { color: '#10b981' }, data: list.map((r) => r.download_ms) },
     ],
   }
 })

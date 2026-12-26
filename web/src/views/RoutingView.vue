@@ -128,7 +128,7 @@
               <el-tag v-else-if="activeTrace.analysis?.latency_jump_hop === row.hop" type="warning" size="small">
                 时延跃升 +{{ activeTrace.analysis.latency_jump_ms }} ms
               </el-tag>
-              <span v-else class="panel-subtitle">—</span>
+              <span v-else class="panel-subtitle">-</span>
             </template>
           </el-table-column>
         </el-table>
@@ -255,29 +255,37 @@ function onPickTarget(id: number | null) {
 
 const hopChartOption = computed<EChartsOption>(() => {
   const isDark = app.dark
-  const textColor = isDark ? '#9da7b3' : '#475569'
-  const gridColor = isDark ? 'rgba(118,131,144,0.18)' : 'rgba(148,163,184,0.28)'
+  const textColor = isDark ? '#95a7be' : '#475569'
+  const gridColor = isDark ? 'rgba(148,168,198,0.13)' : 'rgba(100,116,139,0.2)'
+  const primaryLine = isDark ? '#22d3ee' : '#0891b2'
   const hops = activeTrace.value?.hops || []
   return {
     animation: false,
-    grid: { top: 24, left: 48, right: 20, bottom: 26 },
-    legend: { top: 0, textStyle: { color: textColor, fontSize: 11 } },
-    tooltip: { trigger: 'axis' },
+    grid: { top: 44, left: 48, right: 20, bottom: 26 },
+    legend: { top: 0, left: 'center', textStyle: { color: textColor, fontSize: 12 } },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: isDark ? '#141c2a' : '#ffffff',
+      borderColor: isDark ? '#2c3c54' : '#cbd5e1',
+      textStyle: { color: isDark ? '#eef3f9' : '#0c1421', fontSize: 12.5 },
+    },
     xAxis: {
       type: 'category',
       data: hops.map((h: any) => `#${h.hop}`),
-      axisLabel: { color: textColor, fontSize: 11 },
+      axisLabel: { color: textColor, fontSize: 11.5 },
+      axisLine: { lineStyle: { color: gridColor } },
     },
     yAxis: {
       type: 'value',
       name: 'ms',
-      axisLabel: { color: textColor, fontSize: 11 },
+      nameTextStyle: { color: textColor, fontSize: 11.5 },
+      axisLabel: { color: textColor, fontSize: 11.5 },
       splitLine: { lineStyle: { color: gridColor } },
     },
     series: [
-      { name: '平均时延', type: 'line', smooth: false, itemStyle: { color: '#3b82f6' }, data: hops.map((h: any) => h.avg_ms) },
-      { name: '最大时延', type: 'line', lineStyle: { type: 'dashed', width: 1.3 }, itemStyle: { color: '#f59e0b' }, data: hops.map((h: any) => h.max_ms) },
-      { name: '最小时延', type: 'line', lineStyle: { width: 1.2 }, itemStyle: { color: '#22c55e' }, data: hops.map((h: any) => h.min_ms) },
+      { name: '平均时延', type: 'line', smooth: false, itemStyle: { color: primaryLine }, lineStyle: { width: 2, color: primaryLine }, data: hops.map((h: any) => h.avg_ms) },
+      { name: '最大时延', type: 'line', lineStyle: { type: 'dashed', width: 1.4, color: '#f59e0b' }, itemStyle: { color: '#f59e0b' }, data: hops.map((h: any) => h.max_ms) },
+      { name: '最小时延', type: 'line', lineStyle: { width: 1.4, color: '#10b981' }, itemStyle: { color: '#10b981' }, data: hops.map((h: any) => h.min_ms) },
     ],
   }
 })

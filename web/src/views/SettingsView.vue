@@ -16,23 +16,23 @@
       <div class="kpi-grid">
         <div class="kpi-card">
           <div class="kpi-label">进程 CPU 占用</div>
-          <div class="kpi-value">{{ selfCur ? `${selfCur.cpu_pct.toFixed(2)}%` : '—' }}</div>
+          <div class="kpi-value">{{ selfCur ? `${selfCur.cpu_pct.toFixed(2)}%` : '-' }}</div>
           <div class="kpi-sub">目标：空闲 &lt; 5%</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">进程内存占用</div>
-          <div class="kpi-value">{{ selfCur ? `${selfCur.mem_rss_mb.toFixed(1)} MB` : '—' }}</div>
+          <div class="kpi-value">{{ selfCur ? `${selfCur.mem_rss_mb.toFixed(1)} MB` : '-' }}</div>
           <div class="kpi-sub">Goroutines: {{ selfCur?.goroutines ?? 0 }}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">SQLite DB 大小</div>
-          <div class="kpi-value">{{ selfCur ? `${selfCur.db_size_mb.toFixed(2)} MB` : '—' }}</div>
-          <div class="kpi-sub">磁盘剩余 {{ selfCur ? `${selfCur.disk_free_gb.toFixed(1)} GB` : '—' }}</div>
+          <div class="kpi-value">{{ selfCur ? `${selfCur.db_size_mb.toFixed(2)} MB` : '-' }}</div>
+          <div class="kpi-sub">磁盘剩余 {{ selfCur ? `${selfCur.disk_free_gb.toFixed(1)} GB` : '-' }}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">探测成功率 / 调度延迟</div>
-          <div class="kpi-value">{{ selfCur ? `${selfCur.probe_success_rate.toFixed(1)}%` : '—' }}</div>
-          <div class="kpi-sub">平均调度延迟 {{ selfCur ? `${selfCur.schedule_lag_ms.toFixed(1)} ms` : '—' }}</div>
+          <div class="kpi-value">{{ selfCur ? `${selfCur.probe_success_rate.toFixed(1)}%` : '-' }}</div>
+          <div class="kpi-sub">平均调度延迟 {{ selfCur ? `${selfCur.schedule_lag_ms.toFixed(1)} ms` : '-' }}</div>
         </div>
         <div class="kpi-card">
           <div class="kpi-label">写入队列深度 / 运行时长</div>

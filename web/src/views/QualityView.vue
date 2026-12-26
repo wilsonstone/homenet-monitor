@@ -5,7 +5,7 @@
       <div class="panel-header" style="margin-bottom: 0; flex-wrap: wrap">
         <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
           <span class="panel-title">主目标 (SmokePing)</span>
-          <el-select v-model="primaryId" placeholder="选择 ICMP 探测目标" style="width: 240px" @change="loadICMP">
+          <el-select v-model="primaryId" placeholder="选择 ICMP 探测目标" style="width: 240px; max-width: 100%" @change="loadICMP">
             <el-option
               v-for="t in icmpTargets"
               :key="t.id"
@@ -20,7 +20,7 @@
             multiple
             collapse-tags
             placeholder="可选叠加对比"
-            style="width: 260px"
+            style="width: 260px; max-width: 100%"
             @change="loadICMP"
           >
             <el-option
@@ -51,22 +51,22 @@
       </div>
       <div class="kpi-card">
         <div class="kpi-label">最小 / 中位 / 平均</div>
-        <div class="kpi-value" style="font-size: 16px">
-          {{ fmtMs(primarySummary.min_rtt) }} / {{ fmtMs(primarySummary.median_rtt) }} / {{ fmtMs(primarySummary.avg_rtt) }}
+        <div class="kpi-value kpi-value-md">
+          {{ fmtNum(primarySummary.min_rtt) }} / {{ fmtNum(primarySummary.median_rtt) }} / {{ fmtMs(primarySummary.avg_rtt) }}
         </div>
         <div class="kpi-sub">最大时延 {{ fmtMs(primarySummary.max_rtt) }}</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">精确 P95 / P99</div>
-        <div class="kpi-value" style="font-size: 18px">
-          {{ fmtMs(primarySummary.p95_rtt) }} / {{ fmtMs(primarySummary.p99_rtt) }}
+        <div class="kpi-value kpi-value-md">
+          {{ fmtNum(primarySummary.p95_rtt) }} / {{ fmtMs(primarySummary.p99_rtt) }}
         </div>
         <div class="kpi-sub">基于全部原始成功包样本计算</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-label">平均抖动 / 标准差</div>
-        <div class="kpi-value" style="font-size: 18px">
-          {{ fmtMs(primarySummary.avg_jitter, 2) }} / {{ fmtMs(primarySummary.stddev, 2) }}
+        <div class="kpi-value kpi-value-md">
+          {{ fmtNum(primarySummary.avg_jitter, 2) }} / {{ fmtMs(primarySummary.stddev, 2) }}
         </div>
         <div class="kpi-sub">相邻成功包 |RTT差| 均值</div>
       </div>
@@ -206,6 +206,11 @@ const compareSeries = computed(() =>
 
 function targetName(id: number) {
   return allTargets.value.find((x) => x.id === id)?.name || `#${id}`
+}
+
+function fmtNum(val: number | null | undefined, digits = 1): string {
+  if (val === null || val === undefined || Number.isNaN(val)) return '-'
+  return val.toFixed(digits)
 }
 
 async function loadTargets() {

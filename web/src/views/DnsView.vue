@@ -106,37 +106,45 @@ const rcodeBreakdown = ref<Record<string, number>>({})
 
 const barOption = computed<EChartsOption>(() => {
   const isDark = app.dark
-  const textColor = isDark ? '#9da7b3' : '#475569'
-  const gridColor = isDark ? 'rgba(118,131,144,0.18)' : 'rgba(148,163,184,0.28)'
+  const textColor = isDark ? '#95a7be' : '#475569'
+  const gridColor = isDark ? 'rgba(148,168,198,0.13)' : 'rgba(100,116,139,0.2)'
+  const primaryBar = isDark ? '#22d3ee' : '#0891b2'
   return {
     animation: false,
-    grid: { top: 28, left: 48, right: 20, bottom: 48 },
-    legend: { top: 0, textStyle: { color: textColor, fontSize: 11 } },
-    tooltip: { trigger: 'axis' },
+    grid: { top: 44, left: 48, right: 20, bottom: 48 },
+    legend: { top: 0, left: 'center', textStyle: { color: textColor, fontSize: 12 } },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: isDark ? '#141c2a' : '#ffffff',
+      borderColor: isDark ? '#2c3c54' : '#cbd5e1',
+      textStyle: { color: isDark ? '#eef3f9' : '#0c1421', fontSize: 12.5 },
+    },
     xAxis: {
       type: 'category',
       data: ranking.value.map((x) => x.name),
-      axisLabel: { color: textColor, fontSize: 11, rotate: 12 },
+      axisLabel: { color: textColor, fontSize: 11.5, rotate: 12 },
+      axisLine: { lineStyle: { color: gridColor } },
     },
     yAxis: {
       type: 'value',
       name: 'ms',
-      axisLabel: { color: textColor },
+      nameTextStyle: { color: textColor, fontSize: 11.5 },
+      axisLabel: { color: textColor, fontSize: 11.5 },
       splitLine: { lineStyle: { color: gridColor } },
     },
     series: [
       {
         name: '平均耗时',
         type: 'bar',
-        barMaxWidth: 24,
-        itemStyle: { color: '#3b82f6' },
+        barMaxWidth: 22,
+        itemStyle: { color: primaryBar, borderRadius: [3, 3, 0, 0] },
         data: ranking.value.map((x) => x.avg_ms ?? 0),
       },
       {
         name: 'P95 耗时',
         type: 'bar',
-        barMaxWidth: 24,
-        itemStyle: { color: '#f59e0b' },
+        barMaxWidth: 22,
+        itemStyle: { color: '#f59e0b', borderRadius: [3, 3, 0, 0] },
         data: ranking.value.map((x) => x.p95_ms ?? 0),
       },
     ],

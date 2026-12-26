@@ -3,7 +3,7 @@
     <div class="panel">
       <div class="panel-header" style="margin-bottom: 0; flex-wrap: wrap">
         <div style="display: flex; align-items: center; gap: 10px">
-          <span class="panel-title">故障诊断与现场取证中心（L1–L7 12 场景规则引擎）</span>
+          <span class="panel-title">故障诊断与现场取证中心（L1~L7 12 场景规则引擎）</span>
           <el-radio-group v-model="statusFilter" size="small" @change="load">
             <el-radio-button value="all">全部</el-radio-button>
             <el-radio-button value="open">进行中</el-radio-button>
@@ -231,14 +231,16 @@ watch(() => app.liveTick, () => {
 
 <style scoped>
 .sec-h {
-  margin: 14px 0 6px;
-  font-size: 13px;
+  margin: 16px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--hn-text);
 }
 .sec-list {
   margin: 0;
   padding-left: 18px;
   color: var(--hn-text-muted);
-  line-height: 1.7;
-  font-size: 12px;
+  line-height: 1.75;
+  font-size: 13px;
 }
 </style>

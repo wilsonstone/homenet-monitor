@@ -1,166 +1,587 @@
+/* ==========================================================================
+   HomeNet Monitor — Precision Telemetry & Architectural NOC Design System
+   Light ("Alabaster Telemetry Lab") & Dark ("Obsidian Signal", default)
+   ========================================================================== */
+
 :root {
-  --hn-bg: #f3f5f8;
+  color-scheme: light;
+
+  /* Surfaces */
+  --hn-bg: #f1f5f9;
+  --hn-sidebar-bg: #f8fafc;
   --hn-surface: #ffffff;
-  --hn-surface-alt: #f8fafc;
-  --hn-border: #e2e8f0;
-  --hn-text: #0f172a;
-  --hn-text-muted: #475569;
-  --hn-text-dim: #64748b;
-  --hn-accent: #2563eb;
-  --hn-ok: #16a34a;
+  --hn-surface-alt: #f4f7fb;
+  --hn-surface-hover: #ebf1f7;
+
+  /* Hairlines & dividers */
+  --hn-border: #d8e2ee;
+  --hn-border-strong: #c0cedf;
+  --hn-divider: #e6edf5;
+
+  /* Typography — WCAG AA >= 4.5:1 verified against --hn-surface */
+  --hn-text: #0c1421;
+  --hn-text-muted: #425368;
+  --hn-text-dim: #55667c;
+
+  /* Brand & semantic telemetry signals */
+  --hn-accent: #0891b2;
+  --hn-accent-strong: #0e7490;
+  --hn-accent-soft: rgba(8, 145, 178, 0.1);
+  --hn-accent-border: rgba(8, 145, 178, 0.28);
+
+  --hn-ok: #059669;
+  --hn-ok-soft: rgba(5, 150, 105, 0.1);
   --hn-warn: #d97706;
-  --hn-err: #dc2626;
+  --hn-warn-soft: rgba(217, 119, 6, 0.11);
+  --hn-err: #e11d48;
+  --hn-err-soft: rgba(225, 29, 72, 0.1);
   --hn-info: #0284c7;
-  --hn-sidebar-bg: #ffffff;
-  --hn-chart-grid: rgba(148, 163, 184, 0.25);
+  --hn-info-soft: rgba(2, 132, 199, 0.1);
+
+  /* Charts */
+  --hn-chart-grid: rgba(100, 116, 139, 0.2);
   --hn-chart-text: #475569;
-  --hn-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Heatmap empty tile */
+  --hn-hm-empty: #e8eef5;
+  --hn-hm-empty-border: #d5dfec;
+
+  /* Font stacks — local-first for offline home server reliability */
+  --hn-sans: "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --hn-mono: "JetBrains Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+
+  /* Motion */
+  --hn-ease: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Radii */
+  --hn-radius: 8px;
+  --hn-radius-sm: 6px;
+
+  /* Scrollbars */
+  --hn-scroll-track: transparent;
+  --hn-scroll-thumb: rgba(100, 116, 139, 0.35);
+
+  /* Element Plus Light harmonization */
+  --el-color-primary: #0891b2;
+  --el-color-primary-light-3: #22aac9;
+  --el-color-primary-light-5: #5ac3da;
+  --el-color-primary-light-7: #96dae9;
+  --el-color-primary-light-8: #b8e6f0;
+  --el-color-primary-light-9: #e4f6fa;
+  --el-color-primary-dark-2: #0e7490;
+  --el-color-success: #059669;
+  --el-color-warning: #d97706;
+  --el-color-danger: #e11d48;
+  --el-color-info: #55667c;
+  --el-bg-color: #ffffff;
+  --el-bg-color-page: #f1f5f9;
+  --el-bg-color-overlay: #ffffff;
+  --el-border-color: #d8e2ee;
+  --el-border-color-light: #e2eaf3;
+  --el-border-color-lighter: #ebf1f7;
+  --el-fill-color-blank: #ffffff;
+  --el-fill-color-light: #f4f7fb;
+  --el-fill-color-lighter: #f8fafc;
+  --el-text-color-primary: #0c1421;
+  --el-text-color-regular: #243347;
+  --el-text-color-secondary: #55667c;
+  --el-border-radius-base: 6px;
 }
 
 html.dark {
-  --hn-bg: #0d1117;
-  --hn-surface: #151b23;
-  --hn-surface-alt: #1b222c;
-  --hn-border: #263040;
-  --hn-text: #e6edf3;
-  --hn-text-muted: #9da7b3;
-  --hn-text-dim: #768390;
-  --hn-accent: #3b82f6;
-  --hn-ok: #22c55e;
-  --hn-warn: #f59e0b;
-  --hn-err: #ef4444;
-  --hn-info: #38bdf8;
-  --hn-sidebar-bg: #11161d;
-  --hn-chart-grid: rgba(118, 131, 144, 0.18);
-  --hn-chart-text: #9da7b3;
+  color-scheme: dark;
 
-  --el-bg-color: #151b23;
-  --el-bg-color-page: #0d1117;
-  --el-bg-color-overlay: #1b222c;
-  --el-border-color: #263040;
-  --el-border-color-light: #222b38;
-  --el-border-color-lighter: #1e2632;
-  --el-fill-color-blank: #151b23;
-  --el-fill-color-light: #1c2430;
-  --el-text-color-primary: #e6edf3;
-  --el-text-color-regular: #c9d1d9;
-  --el-text-color-secondary: #9da7b3;
+  /* Surfaces — Obsidian Signal */
+  --hn-bg: #080c12;
+  --hn-sidebar-bg: #0b1018;
+  --hn-surface: #0f1520;
+  --hn-surface-alt: #141c2a;
+  --hn-surface-hover: #1a2436;
+
+  /* Hairlines & dividers */
+  --hn-border: #1e2a3c;
+  --hn-border-strong: #2c3c54;
+  --hn-divider: rgba(148, 168, 198, 0.1);
+
+  /* Typography — WCAG AA >= 4.5:1 verified against --hn-surface */
+  --hn-text: #eef3f9;
+  --hn-text-muted: #a3b3c7;
+  --hn-text-dim: #7f92aa;
+
+  /* Brand & semantic telemetry signals */
+  --hn-accent: #22d3ee;
+  --hn-accent-strong: #06b6d4;
+  --hn-accent-soft: rgba(34, 211, 238, 0.11);
+  --hn-accent-border: rgba(34, 211, 238, 0.3);
+
+  --hn-ok: #10b981;
+  --hn-ok-soft: rgba(16, 185, 129, 0.12);
+  --hn-warn: #f59e0b;
+  --hn-warn-soft: rgba(245, 158, 11, 0.12);
+  --hn-err: #f43f5e;
+  --hn-err-soft: rgba(244, 63, 94, 0.13);
+  --hn-info: #38bdf8;
+  --hn-info-soft: rgba(56, 189, 248, 0.12);
+
+  /* Charts */
+  --hn-chart-grid: rgba(148, 168, 198, 0.13);
+  --hn-chart-text: #95a7be;
+
+  /* Heatmap empty tile */
+  --hn-hm-empty: #151f2e;
+  --hn-hm-empty-border: #202d41;
+
+  /* Scrollbars */
+  --hn-scroll-track: transparent;
+  --hn-scroll-thumb: rgba(148, 168, 198, 0.25);
+
+  /* Element Plus Dark harmonization */
+  --el-color-primary: #06b6d4;
+  --el-color-primary-light-3: #22d3ee;
+  --el-color-primary-light-5: #0891b2;
+  --el-color-primary-light-7: #0e7490;
+  --el-color-primary-light-8: #155e75;
+  --el-color-primary-light-9: rgba(34, 211, 238, 0.12);
+  --el-color-primary-dark-2: #22d3ee;
+  --el-color-success: #10b981;
+  --el-color-warning: #f59e0b;
+  --el-color-danger: #f43f5e;
+  --el-color-info: #7f92aa;
+  --el-bg-color: #0f1520;
+  --el-bg-color-page: #080c12;
+  --el-bg-color-overlay: #141c2a;
+  --el-border-color: #1e2a3c;
+  --el-border-color-light: #1a2436;
+  --el-border-color-lighter: #151e2d;
+  --el-fill-color-blank: #0f1520;
+  --el-fill-color-light: #141c2a;
+  --el-fill-color-lighter: #182233;
+  --el-text-color-primary: #eef3f9;
+  --el-text-color-regular: #ced8e5;
+  --el-text-color-secondary: #95a7be;
+  --el-mask-color: rgba(8, 12, 18, 0.72);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
-html, body, #app {
+html,
+body,
+#app {
   margin: 0;
   padding: 0;
   height: 100%;
-  background: var(--hn-bg);
+  background-color: var(--hn-bg);
   color: var(--hn-text);
-  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", Roboto, sans-serif;
-  font-size: 13px;
+  font-family: var(--hn-sans);
+  font-size: 14px;
+  line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  accent-color: var(--hn-accent);
+  scrollbar-color: var(--hn-scroll-thumb) var(--hn-scroll-track);
+  scrollbar-width: thin;
 }
 
+/* Accessible focus ring across keyboard navigation */
+:focus-visible {
+  outline: 2px solid var(--hn-accent);
+  outline-offset: 2px;
+}
+
+/* Tabular telemetry numerals */
 .mono {
   font-family: var(--hn-mono);
   font-variant-numeric: tabular-nums;
 }
 
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==========================================================================
+   Architectural Panel System (No heavy drop shadows, no card-in-card cages)
+   ========================================================================== */
+
 .panel {
   background: var(--hn-surface);
   border: 1px solid var(--hn-border);
-  border-radius: 6px;
-  padding: 14px 16px;
+  border-radius: var(--hn-radius);
+  padding: 16px 18px;
+  min-width: 0;
+}
+
+.panel-tight {
+  padding: 12px 16px;
 }
 
 .panel-header {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  margin-bottom: 12px;
-  gap: 8px;
+  margin-bottom: 14px;
+  gap: 12px;
+  flex-wrap: wrap;
 }
 
 .panel-title {
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
+  letter-spacing: -0.015em;
   color: var(--hn-text);
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
+  line-height: 1.35;
 }
 
 .panel-subtitle {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--hn-text-dim);
+  margin-top: 2px;
+  line-height: 1.45;
 }
 
+/* ==========================================================================
+   Unified Architectural Telemetry Strip (Hairline-subdivided KPI Bar)
+   Replaces disconnected box clutter with a single calibrated instrument strip
+   ========================================================================== */
+
+.telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 1px;
+  background: var(--hn-border);
+  border: 1px solid var(--hn-border);
+  border-radius: var(--hn-radius);
+  overflow: hidden;
+  min-width: 0;
+}
+
+.telemetry-strip.cols-7 {
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+}
+
+@media (max-width: 1280px) {
+  .telemetry-strip.cols-7 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .telemetry-strip.cols-7 .telemetry-cell:last-child {
+    grid-column: span 2;
+  }
+}
+
+@media (max-width: 900px) {
+  .telemetry-strip.cols-7 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .telemetry-strip.cols-7 .telemetry-cell:last-child {
+    grid-column: 1 / -1;
+  }
+}
+
+.telemetry-cell {
+  background: var(--hn-surface);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  position: relative;
+  transition: background-color 160ms var(--hn-ease);
+}
+
+.telemetry-cell:hover {
+  background: var(--hn-surface-alt);
+}
+
+.telemetry-cell::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: transparent;
+}
+
+.telemetry-cell.accent-ok::before { background: var(--hn-ok); }
+.telemetry-cell.accent-warn::before { background: var(--hn-warn); }
+.telemetry-cell.accent-err::before { background: var(--hn-err); }
+.telemetry-cell.accent-cyan::before { background: var(--hn-accent); }
+.telemetry-cell.accent-dim::before { background: var(--hn-border-strong); }
+
+.kpi-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hn-text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.kpi-value {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  color: var(--hn-text);
+  font-family: var(--hn-mono);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.kpi-value-md {
+  font-size: 18px;
+}
+
+.kpi-sub {
+  font-size: 13px;
+  color: var(--hn-text-dim);
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Legacy kpi-grid mapped seamlessly to the unified strip */
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(168px, 1fr));
+  gap: 1px;
+  background: var(--hn-border);
+  border: 1px solid var(--hn-border);
+  border-radius: var(--hn-radius);
+  overflow: hidden;
+  min-width: 0;
 }
 
 .kpi-card {
   background: var(--hn-surface);
-  border: 1px solid var(--hn-border);
-  border-radius: 6px;
-  padding: 12px 14px;
+  padding: 14px 16px;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  gap: 5px;
+  min-width: 0;
+  transition: background-color 160ms var(--hn-ease);
 }
 
-.kpi-label {
-  font-size: 12px;
-  color: var(--hn-text-muted);
+.kpi-card:hover {
+  background: var(--hn-surface-alt);
 }
 
-.kpi-value {
-  font-size: 22px;
-  font-weight: 700;
-  line-height: 1.25;
-  font-family: var(--hn-mono);
-  font-variant-numeric: tabular-nums;
-}
-
-.kpi-sub {
-  font-size: 11px;
-  color: var(--hn-text-dim);
-}
+/* ==========================================================================
+   Status Indicator Dots (Solid semantic markers, no decorative pulsing)
+   ========================================================================== */
 
 .status-dot {
   display: inline-block;
   width: 8px;
   height: 8px;
   border-radius: 50%;
+  flex-shrink: 0;
 }
-.status-dot.healthy { background: var(--hn-ok); }
-.status-dot.degraded { background: var(--hn-warn); }
-.status-dot.down, .status-dot.critical { background: var(--hn-err); }
-.status-dot.pending { background: var(--hn-text-dim); }
+
+.status-dot.healthy {
+  background: var(--hn-ok);
+  box-shadow: 0 0 0 3px var(--hn-ok-soft);
+}
+.status-dot.degraded {
+  background: var(--hn-warn);
+  box-shadow: 0 0 0 3px var(--hn-warn-soft);
+}
+.status-dot.down,
+.status-dot.critical {
+  background: var(--hn-err);
+  box-shadow: 0 0 0 3px var(--hn-err-soft);
+}
+.status-dot.pending {
+  background: var(--hn-text-dim);
+}
+
+/* ==========================================================================
+   Responsive Grids & Stacks
+   ========================================================================== */
 
 .grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 14px;
 }
 
 .grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-}
-
-@media (max-width: 1100px) {
-  .grid-2, .grid-3 {
-    grid-template-columns: 1fr;
-  }
+  gap: 14px;
 }
 
 .stack-12 {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
+  min-width: 0;
+}
+
+.table-scroll {
+  width: 100%;
+  overflow-x: auto;
+  min-width: 0;
+}
+
+/* Action bar inside panels */
+.toolbar-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.toolbar-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+@media (max-width: 1180px) {
+  .grid-2,
+  .grid-3 {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .panel {
+    padding: 14px;
+  }
+  .kpi-value {
+    font-size: 20px;
+  }
+  .telemetry-strip,
+  .kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .telemetry-cell:last-child:nth-child(odd),
+  .kpi-card:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ==========================================================================
+   Element Plus Visual Refinement (Precision NOC Table, Controls, Tags)
+   ========================================================================== */
+
+.el-table {
+  --el-table-bg-color: transparent;
+  --el-table-tr-bg-color: transparent;
+  --el-table-header-bg-color: var(--hn-surface-alt);
+  --el-table-row-hover-bg-color: var(--hn-surface-hover);
+  --el-table-border-color: var(--hn-divider);
+  --el-table-header-text-color: var(--hn-text-muted);
+  --el-table-text-color: var(--hn-text);
+  font-size: 13px;
+}
+
+.el-table th.el-table__cell {
+  font-weight: 600;
+  font-size: 13px;
+  letter-spacing: 0.01em;
+}
+
+.el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: rgba(148, 168, 198, 0.04);
+}
+
+html:not(.dark) .el-table--striped .el-table__body tr.el-table__row--striped td.el-table__cell {
+  background: #f8fafd;
+}
+
+.el-radio-button__inner {
+  font-size: 13px;
+  font-weight: 500;
+  border-color: var(--hn-border);
+  background: var(--hn-surface-alt);
+  color: var(--hn-text-muted);
+  transition: background-color 150ms var(--hn-ease), color 150ms var(--hn-ease), border-color 150ms var(--hn-ease);
+}
+
+.el-radio-button__inner:hover {
+  color: var(--hn-text);
+}
+
+.el-radio-button__original-radio:checked + .el-radio-button__inner {
+  background-color: var(--hn-accent-strong);
+  border-color: var(--hn-accent-strong);
+  color: #ffffff;
+  box-shadow: -1px 0 0 0 var(--hn-accent-strong);
+}
+
+.el-button {
+  font-weight: 500;
+  transition: background-color 150ms var(--hn-ease), border-color 150ms var(--hn-ease), color 150ms var(--hn-ease);
+}
+
+.el-button--primary {
+  --el-button-bg-color: var(--hn-accent-strong);
+  --el-button-border-color: var(--hn-accent-strong);
+  --el-button-hover-bg-color: var(--hn-accent);
+  --el-button-hover-border-color: var(--hn-accent);
+  --el-button-active-bg-color: var(--hn-accent-strong);
+  --el-button-active-border-color: var(--hn-accent-strong);
+  --el-button-text-color: #ffffff;
+}
+
+.el-button--primary.is-link {
+  --el-button-text-color: var(--hn-accent);
+  --el-button-hover-link-text-color: var(--hn-accent-strong);
+}
+
+.el-tag {
+  font-weight: 500;
+  border-radius: 4px;
+}
+
+.el-tabs__item {
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.el-tabs__nav-wrap::after {
+  background-color: var(--hn-divider);
+}
+
+.el-descriptions {
+  --el-descriptions-table-border: 1px solid var(--hn-border);
+  --el-descriptions-item-bordered-label-background: var(--hn-surface-alt);
+}
+
+.el-dialog,
+.el-drawer {
+  background: var(--hn-surface);
+  border: 1px solid var(--hn-border);
+}
+
+.el-empty__description p {
+  color: var(--hn-text-dim);
+  font-size: 13px;
+}
+
+/* Reduced motion support */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

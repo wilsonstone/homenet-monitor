@@ -50,6 +50,10 @@ export const useAppStore = defineStore('app', {
       } else {
         html.classList.remove('dark')
       }
+      const metaTheme = document.querySelector('meta[name="theme-color"]')
+      if (metaTheme) {
+        metaTheme.setAttribute('content', this.dark ? '#080c12' : '#f2f5f8')
+      }
       localStorage.setItem('hn_theme', this.dark ? 'dark' : 'light')
     },
 

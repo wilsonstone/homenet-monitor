@@ -4,6 +4,13 @@ All notable changes to HomeNet Monitor will be documented in this file.
 
 ## [0.2.0-phase2] - 2026-12-26
 
+### Changed
+- **Web 监控大屏深度视觉与交互重设计（Precision Telemetry / Obsidian Signal & Alabaster Lab）**：
+  - 重构深色/浅色设计令牌系统（`theme.css`, `index.html`, `stores/app.ts`），集成 `color-scheme`、`theme-color` 动态同步、WCAG AA 对比度文本层级、`:focus-visible` 键盘焦点环、`prefers-reduced-motion` 支持与自定义滚动条。
+  - 重设计侧边栏分组导航（实时监测 / 协议与路径 / 运维与治理 / 扩展与系统）与几何 SVG 脉搏品牌标识，顶部栏支持滚动状态分隔与移动端防溢出。
+  - 消除卡片套卡片冗余边框：首页顶部采用 7 格一体化细线分隔遥测条（`.telemetry-strip`），可解释健康评分升级为 SVG 圆环仪表 + 2×3 细线进度条矩阵与计算公式按需展开切换。
+  - 统一优化 SmokePing、质量趋势图、DNS 对比、HTTP 瀑布图、MTR 逐跳阶梯图及 14/30 天日历热力图配色、图例留白与键盘无障碍操作，通过 1440×900 深/浅色及 390×844 移动端零横向溢出实测验收。
+
 ### Added
 - **MTR / Traceroute & Path Analysis** (`internal/probe/mtr.go`, `asn_offline.go`, `RoutingView.vue`): IPv4/IPv6 + ICMP/UDP/TCP multi-round hop tracking, offline ASN/ISP/Geo lookup, intermediate ICMP rate-limiting anti-false-positive detection, scheduled core MTR, and historical path diff.
 - **12-Scenario L1–L7 Rule Diagnosis Engine** (`internal/events/engine.go`): Full coverage across local gateway, WAN/ISP, cross-ISP, international, DNS, transport/app, multi-day evening peak congestion, uplink bufferbloat hook, IPv6, single-target isolation, route-change latency surge, and L1 probe self-anomaly confidence downgrade.
