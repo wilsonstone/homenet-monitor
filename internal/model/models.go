@@ -167,22 +167,24 @@ type MetricRollup struct {
 }
 
 type Incident struct {
-	ID                int64    `json:"id"`
-	EventCode         string   `json:"event_code"`
-	Status            string   `json:"status"`   // open, resolved
-	Severity          string   `json:"severity"` // info, warning, critical
-	FaultType         string   `json:"fault_type"`
-	Scope             string   `json:"scope"`
-	LikelyLayer       string   `json:"likely_layer"`
-	Confidence        int      `json:"confidence"`
-	Title             string   `json:"title"`
-	Summary           string   `json:"summary"`
-	Evidence          []string `json:"evidence"`
-	CounterEvidence   []string `json:"counter_evidence"`
-	AffectedTargetIDs []int64  `json:"affected_target_ids"`
-	StartedAt         int64    `json:"started_at"`
-	ResolvedAt        *int64   `json:"resolved_at,omitempty"`
-	DurationSec       int64    `json:"duration_sec"`
+	ID                   int64    `json:"id"`
+	EventCode            string   `json:"event_code"`
+	Status               string   `json:"status"`   // open, resolved
+	Severity             string   `json:"severity"` // info, warning, critical
+	FaultType            string   `json:"fault_type"`
+	Scope                string   `json:"scope"`
+	LikelyLayer          string   `json:"likely_layer"`
+	Confidence           int      `json:"confidence"`
+	Title                string   `json:"title"`
+	Summary              string   `json:"summary"`
+	Evidence             []string `json:"evidence"`
+	CounterEvidence      []string `json:"counter_evidence"`
+	TroubleshootingSteps []string `json:"troubleshooting_steps"`
+	AffectedTargetIDs    []int64  `json:"affected_target_ids"`
+	HasForensics         bool     `json:"has_forensics"`
+	StartedAt            int64    `json:"started_at"`
+	ResolvedAt           *int64   `json:"resolved_at,omitempty"`
+	DurationSec          int64    `json:"duration_sec"`
 }
 
 type SysMetric struct {

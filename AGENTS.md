@@ -5,7 +5,7 @@
 ## 1. 项目概况
 
 - **项目名称**：HomeNet Monitor（家庭宽带网络质量监测平台）
-- **当前阶段**：Phase 1 MVP（详见 `docs/PROGRESS.md` 与 `ROADMAP.md`）
+- **当前阶段**：Phase 2 已完成（`v0.2.0-phase2`，详见 `docs/PROGRESS.md` 与 `ROADMAP.md`）
 - **技术栈**：
   - 后端：Go (`go.mod` 在项目根目录)，路由 `go-chi/chi/v5`，数据库纯 Go SQLite (`modernc.org/sqlite`)
   - 前端：`web/` 目录（Vue 3 + TypeScript + Vite + Element Plus + ECharts + Pinia），构建产物输出至 `web/dist` 并通过 `web/embed.go` 嵌入 Go 二进制。
@@ -58,5 +58,5 @@ docker build -t homenet-monitor:latest .
 
 ## 5. 后续阶段接力提示
 
-- 接手 Phase 2 时，优先在 `internal/probe/` 新增 `mtr.go`，在 `internal/events/` 扩展 12 条 L1-L7 诊断规则与取证归档任务，在 `internal/notify/` 实现告警通知与断网暂存队列，并在前端 `views/OverviewView.vue` / `views/QualityView.vue` 启用热力图组件。
+- 接手 Phase 3 时，优先在 `internal/speedtest/` 实现 Speedtest CLI / iperf3 / HTTP 测速与 Bufferbloat 测试（带 `load_test_tag` 标记与高负载避让），在 `internal/snmp/` 实现 SNMP v2c/v3 64位计数器采集与 OpenWrt 适配，在 `internal/publicip/` 实现公网 IPv4/IPv6 与 CGNAT 检测，并在 `internal/reports/` 扩展日报/周报/月报及运营商报障报告。
 - 每次完成功能后务必同步更新 `docs/PROGRESS.md` 与 `CHANGELOG.md`。

@@ -1,6 +1,6 @@
 # HomeNet Monitor 开发进度与实测验收记录
 
-> 最后更新：2026-12-26（Phase 1 MVP 验收闭环完成）
+> 最后更新：2026-12-26（Phase 2 `v0.2.0-phase2` 验收闭环完成）
 
 ## 1. 开发环境检查结果
 
@@ -54,10 +54,21 @@
    - Round 3（2 项修复）：`Dockerfile` 非 root 用户增加 `setcap cap_net_raw+ep` + `docker-compose.yml` 增加 `net.ipv4.ping_group_range`、`SmokePingChart.vue` ECharts Tooltip HTML 转义消除 XSS 风险。
    - Round 4 & Round 5（连续两轮零新增严重问题）：通过 `gofmt` 全量规范化、`go vet`、敏感日志审计、SQL 拼接审计、前端零 `Math.random`/Mock 审计及非缓存 `go test -race -count=1 ./...` 全量绿灯验证。
 
-## 4. 未完成项（后续阶段规划）与已知说明
+## 4. 第二阶段完成清单与实测结果（`v0.2.0-phase2` ✅）
 
-- **未完成（按计划归属 Phase 2 / 3 / 4）**：
-  - Phase 2：MTR/Traceroute 与离线 ASN/GeoIP 路径分析、故障现场自动取证包、完整 12 场景诊断规则、GitHub 风格网络质量日历热力图、Telegram/企业微信/Server酱/Bark/Email/Webhook 外发告警与断网补发队列。
+| 模块 | 状态 | 关键文件与验收结果 |
+| --- | --- | --- |
+| SQLite Schema v2 兼容迁移 | ✅ 已完成 | `migrations_v2.sql`, `sqlite_p2.go`（零停机兼容 Phase 1 存量库） |
+| MTR / Traceroute 与路径分析 | ✅ 已完成 | `probe/mtr.go`, `probe/asn_offline.go`, `RoutingView.vue`（IPv4/IPv6, ICMP/UDP/TCP, 中间跳限速防误判与历史 Diff） |
+| 12 场景 L1–L7 规则诊断引擎 | ✅ 已完成 | `events/engine.go`, `events/engine_test.go`（含晚高峰拥塞、路由变化与 L1 探针自身异常降权） |
+| 故障现场自动取证与多格式导出 | ✅ 已完成 | `forensics/collector.go`, `forensics/export.go`（前/中/后15分钟、默认脱敏、HTML/PDF/CSV 一键导出） |
+| GitHub 风格日历质量热力图 | ✅ 已完成 | `HeatmapCalendar.vue`, `/api/v1/metrics/heatmap`（14/30天 × 24小时，晚高峰统计与点击查明细） |
+| 多渠道告警与断网暂存补发 | ✅ 已完成 | `notify/senders.go`, `notify/manager.go`, `AlertsView.vue`（Telegram/企微/Server酱/Bark/Email/Webhook + 断网补发队列 + 外部心跳） |
+| 全量测试与 Chrome 验收 | ✅ 已通过 | 8 个 Go 包 `go test -race -count=1` 全绿；Headless Chrome 全部 9 页面 0 Console Error / 0 JS 异常；重启持久化通过 |
+
+## 5. 未完成项（后续阶段规划）与已知说明
+
+- **未完成（按计划归属 Phase 3 / 4）**：
   - Phase 3：宽带测速与 Bufferbloat、SNMP v2c/v3 与 OpenWrt/iStoreOS 适配、公网 IP/CGNAT 监测、自动日报/周报/月报及运营商报障 PDF/HTML 报告。
   - Phase 4：OpenAI/Ollama AI 故障分析、只读 MCP Server、多探针与外部心跳监测。
 - **已知环境限制与注意事项**：

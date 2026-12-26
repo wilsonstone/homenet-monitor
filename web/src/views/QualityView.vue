@@ -120,6 +120,9 @@
       </el-descriptions>
     </div>
 
+    <!-- Calendar Network Quality Heatmap (Date x Hour) -->
+    <HeatmapCalendar :default-days="30" :targets="icmpTargets" :target-id="primaryId" />
+
     <!-- TCP Probe Results Section -->
     <div class="panel">
       <div class="panel-header">
@@ -169,6 +172,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { api, fmtMs, fmtPct, formatTime } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 import SmokePingChart, { type ICMPPoint } from '@/components/SmokePingChart.vue'
+import HeatmapCalendar from '@/components/HeatmapCalendar.vue'
 
 const app = useAppStore()
 const allTargets = ref<any[]>([])

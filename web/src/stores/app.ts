@@ -112,6 +112,8 @@ export const useAppStore = defineStore('app', {
       es.addEventListener('http_metric', bump)
       es.addEventListener('incident_opened', bump)
       es.addEventListener('incident_resolved', bump)
+      es.addEventListener('route_trace', bump)
+      es.addEventListener('alert_delivery', bump)
       es.onerror = () => {
         this.sseConnected = false
       }

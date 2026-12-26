@@ -86,6 +86,9 @@
       </div>
     </div>
 
+    <!-- Calendar Network Quality Heatmap (Date x Hour) -->
+    <HeatmapCalendar :default-days="14" :targets="icmpTargets" />
+
     <!-- Comparison Tables: Domestic vs Intl, IPv4 vs IPv6, DNS Ranking -->
     <div class="grid-3">
       <div class="panel">
@@ -219,6 +222,7 @@ import { useAppStore } from '@/stores/app'
 import EChartBox from '@/components/EChartBox.vue'
 import SmokePingChart, { type ICMPPoint } from '@/components/SmokePingChart.vue'
 import HealthScoreCard, { type HealthReport } from '@/components/HealthScoreCard.vue'
+import HeatmapCalendar from '@/components/HeatmapCalendar.vue'
 
 const app = useAppStore()
 const loading = ref(false)

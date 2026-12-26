@@ -16,7 +16,9 @@ import (
 	"homenet-monitor/internal/config"
 	"homenet-monitor/internal/crypto"
 	"homenet-monitor/internal/events"
+	"homenet-monitor/internal/forensics"
 	"homenet-monitor/internal/model"
+	"homenet-monitor/internal/notify"
 	"homenet-monitor/internal/probe"
 	"homenet-monitor/internal/retention"
 	"homenet-monitor/internal/scheduler"
@@ -29,7 +31,6 @@ import (
 func main() {
 	cfg := config.Load()
 
-	// Ensure Asia/Shanghai or user-configured timezone
 	if loc, err := time.LoadLocation(cfg.TZ); err == nil {
 		time.Local = loc
 	}
@@ -67,7 +68,6 @@ func main() {
 					Role:         "admin",
 				})
 				slog.Info("bootstrapped admin account from environment variable")
-				// Seed default templates if targets table is empty
 				if existing, _ := st.ListTargets(context.Background()); len(existing) == 0 {
 					for _, t := range bootstrap.DefaultTemplates() {
 						if probe.NormalizeAndValidateTarget(&t) == nil {
@@ -85,8 +85,34 @@ func main() {
 	batcher := store.NewBatchWriter(cfg.BatchFlushSec, cfg.BatchSize, st)
 	defer batcher.Close()
 
+	notifier := notify.NewManager(st, box, func(d model.AlertDelivery) {
+		sseHub.Broadcast("alert_delivery", d)
+	})
+	notifier.Start()
+	defer notifier.Stop()
+
+	var forensicsCol *forensics.Collector
+
 	incEngine := events.NewEngine(st, func(eventType string, inc model.Incident) {
 		sseHub.Broadcast(eventType, inc)
+		// Phase 2: Auto-capture forensic bundle on incident open, refresh post-recovery on resolve
+		if forensicsCol != nil {
+			if eventType == "incident_opened" {
+				forensicsCol.CaptureAsync(inc)
+			} else if eventType == "incident_resolved" {
+				go func(resolved model.Incident) {
+					ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+					defer cancel()
+					forensicsCol.RefreshPostRecovery(ctx, resolved)
+				}(inc)
+			}
+		}
+		// Phase 2: Dispatch multi-channel alerts (with offline retry queue)
+		go func(et string, i model.Incident) {
+			ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+			defer cancel()
+			notifier.NotifyIncident(ctx, et, i)
+		}(eventType, inc)
 	})
 
 	sched := scheduler.New(st, batcher, incEngine, cfg.MaxConcurrent, func(ev scheduler.LiveEvent) {
@@ -106,18 +132,28 @@ func main() {
 	sysMon.Start()
 	defer sysMon.Stop()
 
+	incEngine.SetSysHealthProvider(sysMon)
+	forensicsCol = forensics.NewCollector(st, sysMon)
+
+	// Background Phase 2 periodic jobs: scheduled core MTR (every 30m) + Rule 7 evening congestion check (every 15m)
+	p2Ctx, p2Cancel := context.WithCancel(context.Background())
+	defer p2Cancel()
+	go runPhase2PeriodicJobs(p2Ctx, st, incEngine, notifier, sseHub)
+
 	staticFS, _ := web.DistFS()
 	srv := api.NewServer(api.Dependencies{
-		Config:   cfg,
-		Store:    st,
-		Auth:     authMgr,
-		Box:      box,
-		Sched:    sched,
-		Engine:   incEngine,
-		RetMgr:   retMgr,
-		SysMon:   sysMon,
-		SSE:      sseHub,
-		StaticFS: staticFS,
+		Config:    cfg,
+		Store:     st,
+		Auth:      authMgr,
+		Box:       box,
+		Sched:     sched,
+		Engine:    incEngine,
+		RetMgr:    retMgr,
+		SysMon:    sysMon,
+		Forensics: forensicsCol,
+		Notifier:  notifier,
+		SSE:       sseHub,
+		StaticFS:  staticFS,
 	})
 
 	httpSrv := &http.Server{
@@ -147,11 +183,56 @@ func main() {
 
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	p2Cancel()
 	sseHub.Close()
 	_ = httpSrv.Shutdown(ctx)
 	sched.Stop()
 	batcher.Flush(ctx)
 	slog.Info("shutdown complete")
+}
+
+func runPhase2PeriodicJobs(ctx context.Context, st store.Store, eng *events.Engine, notifier *notify.Manager, sse *api.SSEHub) {
+	mtrTicker := time.NewTicker(30 * time.Minute)
+	ruleTicker := time.NewTicker(15 * time.Minute)
+	defer mtrTicker.Stop()
+	defer ruleTicker.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ruleTicker.C:
+			rCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+			eng.EvaluatePeriodicRules(rCtx)
+			cancel()
+		case <-mtrTicker.C:
+			mCtx, cancel := context.WithTimeout(ctx, 90*time.Second)
+			targets, err := st.ListTargets(mCtx)
+			if err == nil {
+				ran := 0
+				for _, t := range targets {
+					if !t.Enabled || !t.IsCore || t.ProbeType != "icmp" || t.GroupName == "家庭路由器" || t.GroupName == "家庭局域网" {
+						continue
+					}
+					prev, _ := st.LatestRouteTraceFor(mCtx, t.ID, t.Address, t.IPVersion, "icmp")
+					tr := probe.RunMTR(mCtx, probe.MTRConfig{
+						TargetID: t.ID, TargetName: t.Name, Address: t.Address,
+						IPVersion: t.IPVersion, Protocol: "icmp", MaxHops: 24, Rounds: 4, TimeoutMs: 1200,
+						TriggerType: "scheduled",
+					}, prev)
+					if st.InsertRouteTrace(mCtx, &tr) == nil {
+						eng.ObserveRouteTrace(mCtx, tr, prev)
+						sse.Broadcast("route_trace", tr)
+					}
+					ran++
+					if ran >= 3 {
+						break
+					}
+				}
+			}
+			cancel()
+		}
+	}
 }
 
 func parseLogLevel(lvl string) slog.Level {

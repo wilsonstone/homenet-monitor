@@ -22,7 +22,9 @@ import (
 	"homenet-monitor/internal/config"
 	"homenet-monitor/internal/crypto"
 	"homenet-monitor/internal/events"
+	"homenet-monitor/internal/forensics"
 	"homenet-monitor/internal/model"
+	"homenet-monitor/internal/notify"
 	"homenet-monitor/internal/probe"
 	"homenet-monitor/internal/retention"
 	"homenet-monitor/internal/scheduler"
@@ -31,46 +33,54 @@ import (
 )
 
 type Server struct {
-	cfg      *config.Config
-	st       store.Store
-	authMgr  *auth.Manager
-	box      *crypto.Box
-	sched    *scheduler.Scheduler
-	engine   *events.Engine
-	retMgr   *retention.Manager
-	sysMon   *sysmon.Monitor
-	sse      *SSEHub
-	staticFS fs.FS
-	loginRL  *loginRateLimiter
-	setupMu  sync.Mutex
+	cfg          *config.Config
+	st           store.Store
+	authMgr      *auth.Manager
+	box          *crypto.Box
+	sched        *scheduler.Scheduler
+	engine       *events.Engine
+	retMgr       *retention.Manager
+	sysMon       *sysmon.Monitor
+	forensicsCol *forensics.Collector
+	notifier     *notify.Manager
+	sse          *SSEHub
+	staticFS     fs.FS
+	loginRL      *loginRateLimiter
+	mtrSem       chan struct{}
+	setupMu      sync.Mutex
 }
 
 type Dependencies struct {
-	Config   *config.Config
-	Store    store.Store
-	Auth     *auth.Manager
-	Box      *crypto.Box
-	Sched    *scheduler.Scheduler
-	Engine   *events.Engine
-	RetMgr   *retention.Manager
-	SysMon   *sysmon.Monitor
-	SSE      *SSEHub
-	StaticFS fs.FS
+	Config    *config.Config
+	Store     store.Store
+	Auth      *auth.Manager
+	Box       *crypto.Box
+	Sched     *scheduler.Scheduler
+	Engine    *events.Engine
+	RetMgr    *retention.Manager
+	SysMon    *sysmon.Monitor
+	Forensics *forensics.Collector
+	Notifier  *notify.Manager
+	SSE       *SSEHub
+	StaticFS  fs.FS
 }
 
 func NewServer(d Dependencies) *Server {
 	return &Server{
-		cfg:      d.Config,
-		st:       d.Store,
-		authMgr:  d.Auth,
-		box:      d.Box,
-		sched:    d.Sched,
-		engine:   d.Engine,
-		retMgr:   d.RetMgr,
-		sysMon:   d.SysMon,
-		sse:      d.SSE,
-		staticFS: d.StaticFS,
-		loginRL:  newLoginRateLimiter(12, 5*time.Minute),
+		cfg:          d.Config,
+		st:           d.Store,
+		authMgr:      d.Auth,
+		box:          d.Box,
+		sched:        d.Sched,
+		engine:       d.Engine,
+		retMgr:       d.RetMgr,
+		sysMon:       d.SysMon,
+		forensicsCol: d.Forensics,
+		notifier:     d.Notifier,
+		sse:          d.SSE,
+		staticFS:     d.StaticFS,
+		loginRL:      newLoginRateLimiter(12, 5*time.Minute),
+		mtrSem:       make(chan struct{}, 3),
 	}
 }
 
@@ -115,12 +125,35 @@ func (s *Server) Router() http.Handler {
 			priv.Get("/metrics/tcp", s.handleTCPMetrics)
 			priv.Get("/metrics/dns", s.handleDNSMetrics)
 			priv.Get("/metrics/http", s.handleHTTPMetrics)
+			priv.Get("/metrics/heatmap", s.handleHeatmap)
 			priv.Get("/reports/export", s.handleExportReport)
 
-			// Incidents
+			// Phase 2: Routing / MTR & Path Diff
+			priv.Post("/routing/trace", s.handleRunTrace)
+			priv.Get("/routing/traces", s.handleListTraces)
+			priv.Get("/routing/traces/{id}", s.handleGetTrace)
+			priv.Get("/routing/diff", s.handleDiffTraces)
+
+			// Incidents & Forensics
 			priv.Get("/incidents", s.handleListIncidents)
 			priv.Get("/incidents/{id}", s.handleGetIncident)
 			priv.Post("/incidents/{id}/resolve", s.handleResolveIncident)
+			priv.Get("/incidents/{id}/forensics", s.handleGetForensics)
+			priv.Post("/incidents/{id}/forensics/capture", s.handleCaptureForensics)
+			priv.Get("/incidents/{id}/export", s.handleExportForensics)
+
+			// Phase 2: Multi-Channel Alerts, Rules & Offline Queue
+			priv.Get("/alerts/channels", s.handleListAlertChannels)
+			priv.Post("/alerts/channels", s.handleSaveAlertChannel)
+			priv.Put("/alerts/channels/{id}", s.handleSaveAlertChannel)
+			priv.Delete("/alerts/channels/{id}", s.handleDeleteAlertChannel)
+			priv.Post("/alerts/channels/{id}/test", s.handleTestAlertChannel)
+			priv.Get("/alerts/rules", s.handleListAlertRules)
+			priv.Put("/alerts/rules/{key}", s.handleUpdateAlertRule)
+			priv.Get("/alerts/deliveries", s.handleListAlertDeliveries)
+			priv.Post("/alerts/replay", s.handleReplayAlerts)
+			priv.Get("/alerts/heartbeat", s.handleGetHeartbeat)
+			priv.Put("/alerts/heartbeat", s.handleSaveHeartbeat)
 
 			// System & Self-Monitoring
 			priv.Get("/system/info", s.handleSystemInfo)
@@ -470,15 +503,17 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		"interfaces":         bootstrap.ListInterfaces(),
 		"capabilities": map[string]any{
 			"phase1_mvp":          true,
+			"phase2_complete":     true,
 			"icmp_smokeping":      true,
 			"tcp_probe":           true,
 			"dns_udp_tcp_dot_doh": true,
 			"http_waterfall":      true,
 			"ipv4_ipv6":           true,
-			"mtr_traceroute":      "phase2",
-			"forensics_bundle":    "phase2",
-			"heatmap_calendar":    "phase2",
-			"external_alerts":     "phase2",
+			"mtr_traceroute":      true,
+			"forensics_bundle":    true,
+			"heatmap_calendar":    true,
+			"external_alerts":     true,
+			"rules_12_scenarios":  true,
 			"speedtest":           "phase3",
 			"bufferbloat":         "phase3",
 			"snmp_devices":        "phase3",

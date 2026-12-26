@@ -21,6 +21,9 @@ import (
 //go:embed migrations.sql
 var schemaSQL string
 
+//go:embed migrations_v2.sql
+var schemaV2SQL string
+
 type SQLiteStore struct {
 	db     *sql.DB // serialized writer pool (MaxOpenConns=1) prevents SQLITE_BUSY under concurrent writes
 	readDB *sql.DB // concurrent WAL reader pool (MaxOpenConns=4)
@@ -53,7 +56,14 @@ func Open(dbPath string) (*SQLiteStore, error) {
 		writeDB.Close()
 		return nil, fmt.Errorf("apply migrations: %w", err)
 	}
+	if _, err := writeDB.ExecContext(ctx, schemaV2SQL); err != nil {
+		writeDB.Close()
+		return nil, fmt.Errorf("apply migrations v2: %w", err)
+	}
+	// Backward-compatible schema v2 column upgrade on existing Phase 1 databases
+	_, _ = writeDB.ExecContext(ctx, `ALTER TABLE incidents ADD COLUMN troubleshooting_steps_json TEXT NOT NULL DEFAULT '[]'`)
 	_, _ = writeDB.ExecContext(ctx, `INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)`, time.Now().Unix())
+	_, _ = writeDB.ExecContext(ctx, `INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (2, ?)`, time.Now().Unix())
 
 	readDSN := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=query_only(ON)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)", dbPath)
 	readDB, err := sql.Open("sqlite", readDSN)
@@ -858,6 +868,10 @@ func (s *SQLiteStore) LatestHTTPByTarget(ctx context.Context) (map[int64]model.H
 func (s *SQLiteStore) CreateIncident(ctx context.Context, inc *model.Incident) error {
 	evJSON, _ := json.Marshal(inc.Evidence)
 	cevJSON, _ := json.Marshal(inc.CounterEvidence)
+	stepsJSON, _ := json.Marshal(inc.TroubleshootingSteps)
+	if inc.TroubleshootingSteps == nil {
+		stepsJSON = []byte("[]")
+	}
 	idsJSON, _ := json.Marshal(inc.AffectedTargetIDs)
 	var resolved sql.NullInt64
 	if inc.ResolvedAt != nil {
@@ -865,11 +879,11 @@ func (s *SQLiteStore) CreateIncident(ctx context.Context, inc *model.Incident) e
 	}
 	res, err := s.db.ExecContext(ctx, `INSERT INTO incidents (
 		event_code, status, severity, fault_type, scope, likely_layer, confidence,
-		title, summary, evidence_json, counter_evidence_json, affected_target_ids,
+		title, summary, evidence_json, counter_evidence_json, troubleshooting_steps_json, affected_target_ids,
 		started_at, resolved_at, duration_sec
-	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		inc.EventCode, inc.Status, inc.Severity, inc.FaultType, inc.Scope, inc.LikelyLayer, inc.Confidence,
-		inc.Title, inc.Summary, string(evJSON), string(cevJSON), string(idsJSON),
+		inc.Title, inc.Summary, string(evJSON), string(cevJSON), string(stepsJSON), string(idsJSON),
 		inc.StartedAt, resolved, inc.DurationSec,
 	)
 	if err != nil {
@@ -882,6 +896,10 @@ func (s *SQLiteStore) CreateIncident(ctx context.Context, inc *model.Incident) e
 func (s *SQLiteStore) UpdateIncident(ctx context.Context, inc *model.Incident) error {
 	evJSON, _ := json.Marshal(inc.Evidence)
 	cevJSON, _ := json.Marshal(inc.CounterEvidence)
+	stepsJSON, _ := json.Marshal(inc.TroubleshootingSteps)
+	if inc.TroubleshootingSteps == nil {
+		stepsJSON = []byte("[]")
+	}
 	idsJSON, _ := json.Marshal(inc.AffectedTargetIDs)
 	var resolved sql.NullInt64
 	if inc.ResolvedAt != nil {
@@ -889,10 +907,10 @@ func (s *SQLiteStore) UpdateIncident(ctx context.Context, inc *model.Incident) e
 	}
 	_, err := s.db.ExecContext(ctx, `UPDATE incidents SET
 		status=?, severity=?, fault_type=?, scope=?, likely_layer=?, confidence=?,
-		title=?, summary=?, evidence_json=?, counter_evidence_json=?, affected_target_ids=?,
+		title=?, summary=?, evidence_json=?, counter_evidence_json=?, troubleshooting_steps_json=?, affected_target_ids=?,
 		resolved_at=?, duration_sec=? WHERE id=?`,
 		inc.Status, inc.Severity, inc.FaultType, inc.Scope, inc.LikelyLayer, inc.Confidence,
-		inc.Title, inc.Summary, string(evJSON), string(cevJSON), string(idsJSON),
+		inc.Title, inc.Summary, string(evJSON), string(cevJSON), string(stepsJSON), string(idsJSON),
 		resolved, inc.DurationSec, inc.ID,
 	)
 	return err
@@ -900,10 +918,10 @@ func (s *SQLiteStore) UpdateIncident(ctx context.Context, inc *model.Incident) e
 
 func scanIncident(sc interface{ Scan(...any) error }) (model.Incident, error) {
 	var inc model.Incident
-	var evJSON, cevJSON, idsJSON string
+	var evJSON, cevJSON, stepsJSON, idsJSON string
 	var resolved sql.NullInt64
 	err := sc.Scan(&inc.ID, &inc.EventCode, &inc.Status, &inc.Severity, &inc.FaultType, &inc.Scope, &inc.LikelyLayer,
-		&inc.Confidence, &inc.Title, &inc.Summary, &evJSON, &cevJSON, &idsJSON,
+		&inc.Confidence, &inc.Title, &inc.Summary, &evJSON, &cevJSON, &stepsJSON, &idsJSON,
 		&inc.StartedAt, &resolved, &inc.DurationSec)
 	if err != nil {
 		return inc, err
@@ -914,12 +932,16 @@ func scanIncident(sc interface{ Scan(...any) error }) (model.Incident, error) {
 	}
 	_ = json.Unmarshal([]byte(evJSON), &inc.Evidence)
 	_ = json.Unmarshal([]byte(cevJSON), &inc.CounterEvidence)
+	_ = json.Unmarshal([]byte(stepsJSON), &inc.TroubleshootingSteps)
 	_ = json.Unmarshal([]byte(idsJSON), &inc.AffectedTargetIDs)
 	if inc.Evidence == nil {
 		inc.Evidence = []string{}
 	}
 	if inc.CounterEvidence == nil {
 		inc.CounterEvidence = []string{}
+	}
+	if inc.TroubleshootingSteps == nil {
+		inc.TroubleshootingSteps = []string{}
 	}
 	if inc.AffectedTargetIDs == nil {
 		inc.AffectedTargetIDs = []int64{}
@@ -929,7 +951,7 @@ func scanIncident(sc interface{ Scan(...any) error }) (model.Incident, error) {
 
 func (s *SQLiteStore) GetIncident(ctx context.Context, id int64) (*model.Incident, error) {
 	row := s.readDB.QueryRowContext(ctx, `SELECT id, event_code, status, severity, fault_type, scope, likely_layer,
-		confidence, title, summary, evidence_json, counter_evidence_json, affected_target_ids,
+		confidence, title, summary, evidence_json, counter_evidence_json, troubleshooting_steps_json, affected_target_ids,
 		started_at, resolved_at, duration_sec FROM incidents WHERE id = ?`, id)
 	inc, err := scanIncident(row)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -937,6 +959,9 @@ func (s *SQLiteStore) GetIncident(ctx context.Context, id int64) (*model.Inciden
 	}
 	if err != nil {
 		return nil, err
+	}
+	if hm, err := s.HasIncidentForensics(ctx, []int64{inc.ID}); err == nil {
+		inc.HasForensics = hm[inc.ID]
 	}
 	return &inc, nil
 }
@@ -960,7 +985,7 @@ func (s *SQLiteStore) ListIncidents(ctx context.Context, status string, fromMs, 
 		args = append(args, toMs)
 	}
 	q := `SELECT id, event_code, status, severity, fault_type, scope, likely_layer,
-		confidence, title, summary, evidence_json, counter_evidence_json, affected_target_ids,
+		confidence, title, summary, evidence_json, counter_evidence_json, troubleshooting_steps_json, affected_target_ids,
 		started_at, resolved_at, duration_sec FROM incidents`
 	if len(where) > 0 {
 		q += " WHERE " + strings.Join(where, " AND ")
@@ -974,14 +999,24 @@ func (s *SQLiteStore) ListIncidents(ctx context.Context, status string, fromMs, 
 	}
 	defer rows.Close()
 	out := make([]model.Incident, 0)
+	ids := make([]int64, 0)
 	for rows.Next() {
 		inc, err := scanIncident(rows)
 		if err != nil {
 			return nil, err
 		}
 		out = append(out, inc)
+		ids = append(ids, inc.ID)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if hm, err := s.HasIncidentForensics(ctx, ids); err == nil {
+		for i := range out {
+			out[i].HasForensics = hm[out[i].ID]
+		}
+	}
+	return out, nil
 }
 
 func (s *SQLiteStore) ListOpenIncidents(ctx context.Context) ([]model.Incident, error) {
@@ -1083,7 +1118,14 @@ func (s *SQLiteStore) PruneExpiredData(ctx context.Context, policy model.Retenti
 		}
 	}
 	if policy.IncidentsDays > 0 {
-		if err := del(`DELETE FROM incidents WHERE status = 'resolved' AND started_at < ?`, nowMs-int64(policy.IncidentsDays)*dayMs); err != nil {
+		cutoff := nowMs - int64(policy.IncidentsDays)*dayMs
+		if err := del(`DELETE FROM incidents WHERE status = 'resolved' AND started_at < ?`, cutoff); err != nil {
+			return total, err
+		}
+		if err := del(`DELETE FROM route_traces WHERE ts < ?`, cutoff); err != nil {
+			return total, err
+		}
+		if err := del(`DELETE FROM alert_deliveries WHERE status != 'pending_retry' AND triggered_at < ?`, cutoff); err != nil {
 			return total, err
 		}
 	}

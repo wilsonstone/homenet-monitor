@@ -3,7 +3,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    image: homenet-monitor:0.1.0-phase1
+    image: homenet-monitor:0.2.0-phase2
     container_name: homenet-monitor
     restart: unless-stopped
     # 安全要求：

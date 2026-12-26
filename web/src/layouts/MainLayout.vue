@@ -134,10 +134,10 @@ const navItems = [
   { path: '/dns', label: 'DNS分析', icon: Connection },
   { path: '/http', label: '应用体验', icon: Monitor },
   { path: '/speedtest', label: '宽带测速', icon: Timer, badge: 'P3' },
-  { path: '/routing', label: '路由分析', icon: Share, badge: 'P2' },
+  { path: '/routing', label: '路由分析', icon: Share },
   { path: '/devices', label: '网络设备', icon: Cpu, badge: 'P3' },
   { path: '/incidents', label: '故障中心', icon: WarningFilled },
-  { path: '/alerts', label: '告警中心', icon: Bell, badge: 'P2' },
+  { path: '/alerts', label: '告警中心', icon: Bell },
   { path: '/reports', label: '质量报告', icon: Document },
   { path: '/settings', label: '系统设置', icon: Setting },
 ]

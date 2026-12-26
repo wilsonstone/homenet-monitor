@@ -73,4 +73,30 @@ type Store interface {
 	InsertSysMetric(ctx context.Context, m *model.SysMetric) error
 	QuerySysMetrics(ctx context.Context, fromMs, toMs int64, limit int) ([]model.SysMetric, error)
 	PruneExpiredData(ctx context.Context, policy model.RetentionPolicy, nowMs int64) (deletedRows int64, err error)
+
+	// Phase 2: Route Traces (MTR / Traceroute)
+	InsertRouteTrace(ctx context.Context, tr *model.RouteTrace) error
+	GetRouteTrace(ctx context.Context, id int64) (*model.RouteTrace, error)
+	ListRouteTraces(ctx context.Context, targetID int64, address string, limit int) ([]model.RouteTrace, error)
+	LatestRouteTraceFor(ctx context.Context, targetID int64, address, ipVer, proto string) (*model.RouteTrace, error)
+
+	// Phase 2: Incident Forensics
+	UpsertIncidentForensics(ctx context.Context, f *model.IncidentForensics) error
+	GetIncidentForensics(ctx context.Context, incidentID int64) (*model.IncidentForensics, error)
+	HasIncidentForensics(ctx context.Context, incidentIDs []int64) (map[int64]bool, error)
+
+	// Phase 2: Alert Channels, Rules & Delivery/Offline Queue
+	ListAlertChannels(ctx context.Context) ([]model.AlertChannel, error)
+	GetAlertChannel(ctx context.Context, id int64) (*model.AlertChannel, error)
+	CreateAlertChannel(ctx context.Context, ch *model.AlertChannel) error
+	UpdateAlertChannel(ctx context.Context, ch *model.AlertChannel) error
+	DeleteAlertChannel(ctx context.Context, id int64) error
+
+	ListAlertRules(ctx context.Context) ([]model.AlertRule, error)
+	UpsertAlertRule(ctx context.Context, r *model.AlertRule) error
+
+	InsertAlertDelivery(ctx context.Context, d *model.AlertDelivery) error
+	UpdateAlertDelivery(ctx context.Context, d *model.AlertDelivery) error
+	ListAlertDeliveries(ctx context.Context, status string, limit int) ([]model.AlertDelivery, error)
+	ListPendingRetryDeliveries(ctx context.Context, nowMs int64, limit int) ([]model.AlertDelivery, error)
 }

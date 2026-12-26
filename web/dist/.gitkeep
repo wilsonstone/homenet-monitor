@@ -1,1 +1,0 @@
-# Placeholder so go:embed all:dist compiles cleanly on fresh clones before running `cd web && npm run build`.
