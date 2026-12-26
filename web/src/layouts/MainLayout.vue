@@ -41,14 +41,23 @@
       </nav>
 
       <div class="hn-sidebar-foot">
-        <div class="hn-live-row">
-          <span class="status-dot" :class="app.sseConnected ? 'healthy' : 'pending'" />
-          <span class="hn-live-text">{{ app.sseConnected ? '实时数据流已连接' : '轮询重连中' }}</span>
-        </div>
-        <div class="hn-user-row">
-          <span class="hn-user-name mono">{{ app.username || 'admin' }}</span>
-          <el-button link size="small" class="hn-logout-btn" @click="onLogout">退出</el-button>
-        </div>
+        <template v-if="app.authenticated">
+          <div class="hn-live-row">
+            <span class="status-dot" :class="app.sseConnected ? 'healthy' : 'pending'" />
+            <span class="hn-live-text">{{ app.sseConnected ? '实时数据流已连接' : '轮询重连中' }}</span>
+          </div>
+          <div class="hn-user-row">
+            <span class="hn-user-name mono">{{ app.username || 'admin' }}</span>
+            <el-button link size="small" class="hn-logout-btn" @click="onLogout">退出</el-button>
+          </div>
+        </template>
+        <template v-else>
+          <div class="hn-live-row">
+            <span class="status-dot healthy" />
+            <span class="hn-live-text">公开只读总览</span>
+          </div>
+          <el-button type="primary" size="small" style="width: 100%" @click="goLogin">管理员登录</el-button>
+        </template>
       </div>
     </aside>
 
@@ -109,6 +118,16 @@
               <el-button type="primary" size="small" @click="applyCustomRange">应用时间段</el-button>
             </div>
           </el-popover>
+
+          <el-button
+            v-if="!app.authenticated"
+            type="primary"
+            size="small"
+            class="hn-login-top-btn"
+            @click="goLogin"
+          >
+            登录管理
+          </el-button>
 
           <el-tooltip :content="app.dark ? '切换浅色主题' : '切换深色主题'" placement="bottom">
             <button
@@ -242,6 +261,11 @@ function applyCustomRange() {
 async function onLogout() {
   await app.logout()
   router.replace('/login')
+}
+
+function goLogin() {
+  mobileOpen.value = false
+  router.push('/login')
 }
 </script>
 
@@ -485,6 +509,10 @@ async function onLogout() {
 .hn-range-group {
   flex-wrap: nowrap;
   display: inline-flex;
+}
+
+.hn-login-top-btn {
+  flex-shrink: 0;
 }
 
 .hn-icon-btn {

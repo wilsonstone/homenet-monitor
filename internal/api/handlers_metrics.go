@@ -55,14 +55,25 @@ func parseTimeRange(r *http.Request) (fromMs int64, toMs int64, label string) {
 	return now.Add(-dur).UnixMilli(), toMs, rng
 }
 
-func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+type overviewCore struct {
+	rangeLabel      string
+	fromMs          int64
+	toMs            int64
+	targetMap       map[int64]model.Target
+	icmpRows        []model.ICMPMetric
+	dnsRows         []model.DNSMetric
+	recentIncidents []model.Incident
+	scoreReport     health.ScoreReport
+	kpis            map[string]any
+}
+
+func (s *Server) computeOverviewCore(r *http.Request, includeDetails bool) (*overviewCore, error) {
 	ctx := r.Context()
 	fromMs, toMs, rangeLabel := parseTimeRange(r)
 
 	targets, err := s.st.ListTargets(ctx)
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
+		return nil, err
 	}
 	targetMap := make(map[int64]model.Target, len(targets))
 	for _, t := range targets {
@@ -122,7 +133,10 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	now := time.Now()
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UnixMilli()
 	todayIncidents, _ := s.st.ListIncidents(ctx, "all", todayStart, toMs, 100)
-	recentIncidents, _ := s.st.ListIncidents(ctx, "all", 0, 0, 15)
+	var recentIncidents []model.Incident
+	if includeDetails {
+		recentIncidents, _ = s.st.ListIncidents(ctx, "all", 0, 0, 15)
+	}
 
 	var todayOutageSec int64
 	openCritical := 0
@@ -163,31 +177,6 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		netStatusCode = "degraded"
 	}
 
-	// Build time-bucketed overall trend
-	trend := buildOverviewTrend(icmpRows, fromMs, toMs)
-
-	// Domestic vs International & ISP comparison
-	regionComp := buildGroupComparison(icmpRows, targetMap, func(g string) string {
-		switch g {
-		case "家庭局域网", "家庭路由器", "光猫":
-			return "家庭内网"
-		case "国际公共DNS", "国际互联网", "AI服务":
-			return "国际互联网"
-		default:
-			return "国内互联网"
-		}
-	})
-	ispComp := buildGroupComparison(icmpRows, targetMap, func(g string) string {
-		switch g {
-		case "国内电信", "国内移动", "国内联通", "运营商接入网", "运营商省网":
-			return g
-		default:
-			return ""
-		}
-	})
-	ipVerComp := buildIPVersionComparison(icmpRows)
-	dnsRanking := buildDNSRanking(dnsRows, targetMap)
-
 	enabledCount := 0
 	for _, t := range targets {
 		if t.Enabled {
@@ -195,12 +184,16 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	writeJSON(w, http.StatusOK, map[string]any{
-		"range":        rangeLabel,
-		"from_ms":      fromMs,
-		"to_ms":        toMs,
-		"health_score": scoreReport,
-		"kpis": map[string]any{
+	return &overviewCore{
+		rangeLabel:      rangeLabel,
+		fromMs:          fromMs,
+		toMs:            toMs,
+		targetMap:       targetMap,
+		icmpRows:        icmpRows,
+		dnsRows:         dnsRows,
+		recentIncidents: recentIncidents,
+		scoreReport:     scoreReport,
+		kpis: map[string]any{
 			"status":            netStatus,
 			"status_code":       netStatusCode,
 			"availability":      icmpSum.Availability,
@@ -216,12 +209,83 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 			"wan_download_mbps": nil, // Phase 3 SNMP/Speedtest
 			"wan_upload_mbps":   nil,
 		},
+	}, nil
+}
+
+// handlePublicOverview returns read-only aggregate network status, KPI summary, and explainable health score
+// without exposing internal IPs, gateway topology, target lists, incidents, or sensitive configuration.
+func (s *Server) handlePublicOverview(w http.ResponseWriter, r *http.Request) {
+	cnt, err := s.st.CountUsers(r.Context())
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	if cnt == 0 {
+		writeJSON(w, http.StatusOK, map[string]any{
+			"initialized": false,
+		})
+		return
+	}
+	core, err := s.computeOverviewCore(r, false)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"initialized":  true,
+		"public_mode":  true,
+		"range":        core.rangeLabel,
+		"from_ms":      core.fromMs,
+		"to_ms":        core.toMs,
+		"health_score": core.scoreReport,
+		"kpis":         core.kpis,
+	})
+}
+
+func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
+	core, err := s.computeOverviewCore(r, true)
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err.Error())
+		return
+	}
+
+	// Build time-bucketed overall trend
+	trend := buildOverviewTrend(core.icmpRows, core.fromMs, core.toMs)
+
+	// Domestic vs International & ISP comparison
+	regionComp := buildGroupComparison(core.icmpRows, core.targetMap, func(g string) string {
+		switch g {
+		case "家庭局域网", "家庭路由器", "光猫":
+			return "家庭内网"
+		case "国际公共DNS", "国际互联网", "AI服务":
+			return "国际互联网"
+		default:
+			return "国内互联网"
+		}
+	})
+	ispComp := buildGroupComparison(core.icmpRows, core.targetMap, func(g string) string {
+		switch g {
+		case "国内电信", "国内移动", "国内联通", "运营商接入网", "运营商省网":
+			return g
+		default:
+			return ""
+		}
+	})
+	ipVerComp := buildIPVersionComparison(core.icmpRows)
+	dnsRanking := buildDNSRanking(core.dnsRows, core.targetMap)
+
+	writeJSON(w, http.StatusOK, map[string]any{
+		"range":                 core.rangeLabel,
+		"from_ms":               core.fromMs,
+		"to_ms":                 core.toMs,
+		"health_score":          core.scoreReport,
+		"kpis":                  core.kpis,
 		"trend":                 trend,
 		"region_comparison":     regionComp,
 		"isp_comparison":        ispComp,
 		"ip_version_comparison": ipVerComp,
 		"dns_ranking":           dnsRanking,
-		"recent_incidents":      recentIncidents,
+		"recent_incidents":      core.recentIncidents,
 	})
 }
 

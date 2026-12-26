@@ -70,6 +70,10 @@
         </el-button>
       </el-form>
 
+      <div v-if="app.initialized" class="login-public-link">
+        <router-link to="/overview">← 返回网络总览（公开只读视图）</router-link>
+      </div>
+
       <div class="login-foot">
         <span>本地自治监听 · SQLite WAL 持久化</span>
         <span class="mono">{{ app.version }}</span>
@@ -80,10 +84,11 @@
 
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError } from '@/api/client'
 import { useAppStore } from '@/stores/app'
 
+const route = useRoute()
 const router = useRouter()
 const app = useAppStore()
 const loading = ref(false)
@@ -135,7 +140,9 @@ async function onSubmit() {
       })
     }
     await app.checkAuth()
-    router.replace('/overview')
+    const rawRedirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    const safeTarget = rawRedirect.startsWith('/') && !rawRedirect.startsWith('//') ? rawRedirect : '/overview'
+    router.replace(safeTarget)
   } catch (e: unknown) {
     errorMsg.value = e instanceof ApiError ? e.message : '请求失败，请检查服务是否正常运行'
   } finally {
@@ -211,6 +218,22 @@ async function onSubmit() {
   background: var(--hn-surface-alt);
   border: 1px solid var(--hn-border);
   color: var(--hn-text-muted);
+}
+
+.login-public-link {
+  margin-top: 14px;
+  text-align: center;
+  font-size: 13px;
+}
+
+.login-public-link a {
+  color: var(--hn-accent);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.login-public-link a:hover {
+  text-decoration: underline;
 }
 
 .login-foot {

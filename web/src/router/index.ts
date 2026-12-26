@@ -15,7 +15,12 @@ const router = createRouter({
       component: () => import('@/layouts/MainLayout.vue'),
       redirect: '/overview',
       children: [
-        { path: 'overview', name: 'overview', component: () => import('@/views/OverviewView.vue'), meta: { title: '网络总览' } },
+        {
+          path: 'overview',
+          name: 'overview',
+          component: () => import('@/views/OverviewView.vue'),
+          meta: { publicOverview: true, title: '网络总览' },
+        },
         { path: 'quality', name: 'quality', component: () => import('@/views/QualityView.vue'), meta: { title: '网络质量' } },
         { path: 'targets', name: 'targets', component: () => import('@/views/TargetsView.vue'), meta: { title: '探测目标' } },
         { path: 'dns', name: 'dns', component: () => import('@/views/DnsView.vue'), meta: { title: 'DNS分析' } },
@@ -41,8 +46,16 @@ router.beforeEach(async (to) => {
       // backend unreachable; stay on login
     }
   }
-  if (!to.meta.public && !app.authenticated) {
+  // First-time setup always goes to /login
+  if (!app.initialized && to.name !== 'login') {
     return { name: 'login' }
+  }
+  // Allow public read-only overview when system is initialized
+  if (to.meta.publicOverview && app.initialized) {
+    return true
+  }
+  if (!to.meta.public && !app.authenticated) {
+    return { name: 'login', query: to.fullPath && to.fullPath !== '/overview' ? { redirect: to.fullPath } : undefined }
   }
   if (to.name === 'login' && app.authenticated) {
     return { name: 'overview' }

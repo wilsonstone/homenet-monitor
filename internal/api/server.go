@@ -97,6 +97,7 @@ func (s *Server) Router() http.Handler {
 		api.Post("/auth/setup", s.handleAuthSetup)
 		api.Post("/auth/login", s.handleAuthLogin)
 		api.Post("/auth/logout", s.handleAuthLogout)
+		api.Get("/public/overview", s.handlePublicOverview)
 
 		// Protected endpoints
 		api.Group(func(priv chi.Router) {

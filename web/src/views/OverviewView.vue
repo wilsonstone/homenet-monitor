@@ -52,45 +52,62 @@
       </div>
     </section>
 
-    <!-- Core Trend + SmokePing Preview (Prioritized near the fold for immediate NOC visibility) -->
-    <div class="grid-2">
-      <section class="panel">
-        <div class="panel-header">
-          <div>
-            <div class="panel-title">网络质量趋势（平均时延 / P95 / 丢包率）</div>
-            <div class="panel-subtitle">基于窗口内原始回包样本精确计算（非周期百分位求平均）</div>
-          </div>
-          <el-button size="small" @click="loadData">刷新</el-button>
-        </div>
-        <EChartBox v-if="overview?.trend?.length" :option="trendOption" height="275px" />
-        <el-empty v-else description="当前时间段暂无足够探测数据，请稍候数秒或检查已启用目标" :image-size="56" />
-      </section>
-
-      <section class="panel">
-        <div class="panel-header">
-          <div>
-            <div class="panel-title">核心节点 SmokePing 延迟分布预览</div>
-            <div class="panel-subtitle">
-              {{ featuredTarget ? `${featuredTarget.name} (${featuredTarget.address})` : '请启用至少一个 ICMP 目标' }}
+    <!-- Authenticated Full Dashboard: Core Trend + SmokePing Preview -->
+    <template v-if="app.authenticated">
+      <div class="grid-2">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">网络质量趋势（平均时延 / P95 / 丢包率）</div>
+              <div class="panel-subtitle">基于窗口内原始回包样本精确计算（非周期百分位求平均）</div>
             </div>
+            <el-button size="small" @click="loadData">刷新</el-button>
           </div>
-          <el-select
-            v-model="featuredTargetId"
-            size="small"
-            style="width: 196px"
-            @change="loadFeaturedSmokePing"
-          >
-            <el-option v-for="t in icmpTargets" :key="t.id" :label="t.name" :value="t.id" />
-          </el-select>
-        </div>
-        <SmokePingChart v-if="featuredPoints.length" :points="featuredPoints" height="252px" />
-        <el-empty v-else description="等待该节点产生 ICMP 探测周期数据..." :image-size="56" />
-      </section>
-    </div>
+          <EChartBox v-if="overview?.trend?.length" :option="trendOption" height="275px" />
+          <el-empty v-else description="当前时间段暂无足够探测数据，请稍候数秒或检查已启用目标" :image-size="56" />
+        </section>
 
-    <!-- Explainable Health Score Card -->
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <div class="panel-title">核心节点 SmokePing 延迟分布预览</div>
+              <div class="panel-subtitle">
+                {{ featuredTarget ? `${featuredTarget.name} (${featuredTarget.address})` : '请启用至少一个 ICMP 目标' }}
+              </div>
+            </div>
+            <el-select
+              v-model="featuredTargetId"
+              size="small"
+              style="width: 196px"
+              @change="loadFeaturedSmokePing"
+            >
+              <el-option v-for="t in icmpTargets" :key="t.id" :label="t.name" :value="t.id" />
+            </el-select>
+          </div>
+          <SmokePingChart v-if="featuredPoints.length" :points="featuredPoints" height="252px" />
+          <el-empty v-else description="等待该节点产生 ICMP 探测周期数据..." :image-size="56" />
+        </section>
+      </div>
+    </template>
+
+    <!-- Explainable Health Score Card (Visible both publicly and when authenticated) -->
     <HealthScoreCard :report="overview?.health_score || null" />
 
+    <!-- Public Guest Mode Notice -->
+    <section v-if="!app.authenticated" class="panel guest-banner" aria-label="登录查看更多监测细节">
+      <div class="guest-banner-copy">
+        <div class="panel-title">当前为公开只读总览视图</div>
+        <div class="panel-subtitle">
+          已展示实时网络状态、关键质量指标及可解释健康评分维度拆解。登录后可查看 SmokePing 延迟分布、质量日历热力图、DNS/HTTP 瀑布图、MTR 路由追踪、故障现场取证与告警设置。
+        </div>
+      </div>
+      <div class="toolbar-group">
+        <el-button size="small" @click="loadData">刷新数据</el-button>
+        <el-button size="small" type="primary" @click="$router.push('/login')">登录完整控制台</el-button>
+      </div>
+    </section>
+
+    <template v-if="app.authenticated">
     <!-- Calendar Network Quality Heatmap (Date x Hour) -->
     <HeatmapCalendar :default-days="14" :targets="icmpTargets" />
 
@@ -226,6 +243,7 @@
       </div>
       <el-empty v-else description="当前周期内未检测到故障事件，网络运行平稳" :image-size="52" />
     </section>
+    </template>
   </div>
 </template>
 
@@ -377,6 +395,13 @@ const trendOption = computed<EChartsOption>(() => {
 async function loadData() {
   loading.value = true
   try {
+    if (!app.authenticated) {
+      const pub = await api.get<any>(`/api/v1/public/overview?${app.rangeQuery}`)
+      overview.value = pub
+      icmpTargets.value = []
+      featuredPoints.value = []
+      return
+    }
     const [ov, tgRes] = await Promise.all([
       api.get<any>(`/api/v1/overview?${app.rangeQuery}`),
       api.get<{ targets: any[] }>('/api/v1/targets?probe_type=icmp&enabled=true'),
@@ -417,10 +442,11 @@ onBeforeUnmount(() => {
 })
 
 watch(() => app.rangeQuery, loadData)
+watch(() => app.authenticated, loadData)
 watch(
   () => app.liveTick,
   () => {
-    if (sseDebounce) return
+    if (!app.authenticated || sseDebounce) return
     sseDebounce = window.setTimeout(() => {
       sseDebounce = null
       loadData()
@@ -428,3 +454,20 @@ watch(
   }
 )
 </script>
+
+<style scoped>
+.guest-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+  border-color: var(--hn-accent-border);
+  background: var(--hn-surface);
+}
+
+.guest-banner-copy {
+  flex: 1 1 360px;
+  min-width: 0;
+}
+</style>

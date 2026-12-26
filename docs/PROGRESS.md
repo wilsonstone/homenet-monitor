@@ -66,6 +66,7 @@
 | 多渠道告警与断网暂存补发 | ✅ 已完成 | `notify/senders.go`, `notify/manager.go`, `AlertsView.vue`（Telegram/企微/Server酱/Bark/Email/Webhook + 断网补发队列 + 外部心跳） |
 | 全量测试与 Chrome 验收 | ✅ 已通过 | 8 个 Go 包 `go test -race -count=1` 全绿；Headless Chrome 全部 9 页面 0 Console Error / 0 JS 异常；重启持久化通过 |
 | Web 监控大屏深度视觉重设计 | ✅ 已完成 | Precision Telemetry 深/浅双主题令牌、分组导航与 SVG 标识、一体化 7 格遥测条、SVG 圆环健康评分与无障碍热力图；完成 1440×900 深/浅色与 390×844 移动端零溢出多轮截图复核 |
+| 免登录公开只读网络总览 | ✅ 已完成 | 新增 `/api/v1/public/overview` 聚合脱敏接口（零内网 IP/目标/凭据泄露），未登录访问 `/` 直接展示当前网络状态、基础 KPI 及健康评分 6 维度拆解；保护路由自动跳转 `/login?redirect=...` |
 
 ## 5. 未完成项（后续阶段规划）与已知说明
 

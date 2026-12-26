@@ -128,6 +128,38 @@ func TestAPIAuthAndTargetCRUDAndValidation(t *testing.T) {
 		t.Fatalf("expected 200 overview, got %d", resp.StatusCode)
 	}
 
+	// 4b. Unauthenticated /api/v1/public/overview returns aggregate status & explainable health score only
+	pubResp, err := http.Get(ts.URL + "/api/v1/public/overview?range=1h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var pubBody map[string]any
+	_ = json.NewDecoder(pubResp.Body).Decode(&pubBody)
+	pubResp.Body.Close()
+	if pubResp.StatusCode != http.StatusOK || pubBody["public_mode"] != true {
+		t.Fatalf("expected 200 public overview, got status=%d body=%+v", pubResp.StatusCode, pubBody)
+	}
+	if _, hasKpis := pubBody["kpis"]; !hasKpis {
+		t.Fatalf("public overview missing kpis: %+v", pubBody)
+	}
+	if _, hasHS := pubBody["health_score"]; !hasHS {
+		t.Fatalf("public overview missing health_score: %+v", pubBody)
+	}
+	for _, forbidden := range []string{"recent_incidents", "dns_ranking", "trend", "region_comparison"} {
+		if _, leaked := pubBody[forbidden]; leaked {
+			t.Fatalf("public overview must not expose %q", forbidden)
+		}
+	}
+	// Protected /api/v1/overview must still reject unauthenticated requests
+	unauthOv, err := http.Get(ts.URL + "/api/v1/overview?range=1h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	unauthOv.Body.Close()
+	if unauthOv.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected 401 on protected /api/v1/overview without auth, got %d", unauthOv.StatusCode)
+	}
+
 	// 5. CSV Formula Injection neutralization
 	req, _ = http.NewRequest(http.MethodPost, ts.URL+"/api/v1/targets",
 		bytes.NewBufferString(`{"name":"=CMD|' /C calc'!A0","group_name":"自定义目标","probe_type":"icmp","address":"1.1.1.1","enabled":false}`))

@@ -12,6 +12,7 @@ All notable changes to HomeNet Monitor will be documented in this file.
   - 统一优化 SmokePing、质量趋势图、DNS 对比、HTTP 瀑布图、MTR 逐跳阶梯图及 14/30 天日历热力图配色、图例留白与键盘无障碍操作，通过 1440×900 深/浅色及 390×844 移动端零横向溢出实测验收。
 
 ### Added
+- **公开只读网络总览模式（免登录状态页）** (`GET /api/v1/public/overview`, `router/index.ts`, `OverviewView.vue`, `MainLayout.vue`)：系统完成初始化后，未登录访问首页即可直接查看实时网络状态、基础质量指标条及网络健康评分与 6 维度可解释拆解（支持时间范围切换与公式查看）；严格剥离内网 IP、探测目标列表、故障明细与敏感配置，进入管理页面自动引导登录并支持登录后安全回跳。
 - **MTR / Traceroute & Path Analysis** (`internal/probe/mtr.go`, `asn_offline.go`, `RoutingView.vue`): IPv4/IPv6 + ICMP/UDP/TCP multi-round hop tracking, offline ASN/ISP/Geo lookup, intermediate ICMP rate-limiting anti-false-positive detection, scheduled core MTR, and historical path diff.
 - **12-Scenario L1–L7 Rule Diagnosis Engine** (`internal/events/engine.go`): Full coverage across local gateway, WAN/ISP, cross-ISP, international, DNS, transport/app, multi-day evening peak congestion, uplink bufferbloat hook, IPv6, single-target isolation, route-change latency surge, and L1 probe self-anomaly confidence downgrade.
 - **Automatic Incident Forensics & Export** (`internal/forensics/`): Bounded-concurrency & cooldown-protected capture of pre-15m/during/post-15m metrics, gateway/NIC/system/route/DNS/MTR snapshots, default privacy masking, and one-click HTML / PDF / CSV export.
