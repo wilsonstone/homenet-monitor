@@ -217,8 +217,8 @@ const navGroups: Array<{ title: string; items: NavItem[] }> = [
   {
     title: '扩展与系统',
     items: [
-      { path: '/speedtest', label: '宽带测速', icon: Timer, badge: 'P3' },
-      { path: '/devices', label: '网络设备', icon: Cpu, badge: 'P3' },
+      { path: '/speedtest', label: '宽带测速', icon: Timer },
+      { path: '/devices', label: '网络设备', icon: Cpu },
       { path: '/settings', label: '系统设置', icon: Setting },
     ],
   },

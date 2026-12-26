@@ -24,6 +24,9 @@ var schemaSQL string
 //go:embed migrations_v2.sql
 var schemaV2SQL string
 
+//go:embed migrations_v3.sql
+var schemaV3SQL string
+
 type SQLiteStore struct {
 	db     *sql.DB // serialized writer pool (MaxOpenConns=1) prevents SQLITE_BUSY under concurrent writes
 	readDB *sql.DB // concurrent WAL reader pool (MaxOpenConns=4)
@@ -60,10 +63,15 @@ func Open(dbPath string) (*SQLiteStore, error) {
 		writeDB.Close()
 		return nil, fmt.Errorf("apply migrations v2: %w", err)
 	}
+	if _, err := writeDB.ExecContext(ctx, schemaV3SQL); err != nil {
+		writeDB.Close()
+		return nil, fmt.Errorf("apply migrations v3: %w", err)
+	}
 	// Backward-compatible schema v2 column upgrade on existing Phase 1 databases
 	_, _ = writeDB.ExecContext(ctx, `ALTER TABLE incidents ADD COLUMN troubleshooting_steps_json TEXT NOT NULL DEFAULT '[]'`)
 	_, _ = writeDB.ExecContext(ctx, `INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, ?)`, time.Now().Unix())
 	_, _ = writeDB.ExecContext(ctx, `INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (2, ?)`, time.Now().Unix())
+	_, _ = writeDB.ExecContext(ctx, `INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (3, ?)`, time.Now().Unix())
 
 	readDSN := fmt.Sprintf("file:%s?_pragma=busy_timeout(5000)&_pragma=query_only(ON)&_pragma=temp_store(MEMORY)&_pragma=cache_size(-8000)", dbPath)
 	readDB, err := sql.Open("sqlite", readDSN)
@@ -1091,7 +1099,7 @@ func (s *SQLiteStore) PruneExpiredData(ctx context.Context, policy model.Retenti
 
 	if policy.RawDays > 0 {
 		cutoff := nowMs - int64(policy.RawDays)*dayMs
-		for _, tbl := range []string{"icmp_metrics", "tcp_metrics", "dns_metrics", "http_metrics", "sys_metrics"} {
+		for _, tbl := range []string{"icmp_metrics", "tcp_metrics", "dns_metrics", "http_metrics", "sys_metrics", "snmp_device_samples", "snmp_interface_samples"} {
 			if err := del(`DELETE FROM `+tbl+` WHERE ts < ?`, cutoff); err != nil {
 				return total, err
 			}

@@ -1,6 +1,6 @@
 # HomeNet Monitor 开发进度与实测验收记录
 
-> 最后更新：2026-12-26（Phase 2 `v0.2.0-phase2` 验收闭环完成）
+> 最后更新：2026-12-26（Phase 3 `v0.3.0-phase3` 验收闭环完成）
 
 ## 1. 开发环境检查结果
 
@@ -68,11 +68,21 @@
 | Web 监控大屏深度视觉重设计 | ✅ 已完成 | Precision Telemetry 深/浅双主题令牌、分组导航与 SVG 标识、一体化 7 格遥测条、SVG 圆环健康评分与无障碍热力图；完成 1440×900 深/浅色与 390×844 移动端零溢出多轮截图复核 |
 | 免登录公开只读网络总览 | ✅ 已完成 | 新增 `/api/v1/public/overview` 聚合脱敏接口（零内网 IP/目标/凭据泄露），未登录访问 `/` 直接展示当前网络状态、基础 KPI 及健康评分 6 维度拆解；保护路由自动跳转 `/login?redirect=...` |
 
-## 5. 未完成项（后续阶段规划）与已知说明
+## 5. 第三阶段完成清单与实测结果（`v0.3.0-phase3` ✅）
 
-- **未完成（按计划归属 Phase 3 / 4）**：
-  - Phase 3：宽带测速与 Bufferbloat、SNMP v2c/v3 与 OpenWrt/iStoreOS 适配、公网 IP/CGNAT 监测、自动日报/周报/月报及运营商报障 PDF/HTML 报告。
-  - Phase 4：OpenAI/Ollama AI 故障分析、只读 MCP Server、多探针与外部心跳监测。
+| 模块 | 状态 | 关键文件与验收结果 |
+| --- | --- | --- |
+| SQLite Schema v3 兼容迁移 | ✅ 已完成 | `migrations_v3.sql`, `sqlite_p3.go`（兼容存量库，新增测速/SNMP/公网IP/报告表与 SNMP 过期自动清理） |
+| 宽带测速与 Bufferbloat 引擎 | ✅ 已完成 | `speedtest/manager.go`, `SpeedtestView.vue`（HTTP/Speedtest CLI/iperf3、4 阶段 Bufferbloat A+~F、SQM 建议、每日预算、`load_test_tag` 防误报、自动测速默认关闭） |
+| SNMP 设备监测与 OpenWrt 适配 | ✅ 已完成 | `snmp/collector.go`, `snmp/counter.go`, `DevicesView.vue`（v2c/v3、64 位计数器、重启/回绕/清零/索引与速率变更处理、AES-256-GCM 加密与首页 WAN 速率联动） |
+| 公网 IP 与疑似 CGNAT 检测 | ✅ 已完成 | `publicip/monitor.go`, `DevicesView.vue`（IPv4/IPv6、离线 ASN、WAN 对照 CGNAT/无法确认、外部源可关闭与变更告警） |
+| 日报/周报/月报与运营商报障报告 | ✅ 已完成 | `reports/generator.go`, `reports/export.go`, `ReportsView.vue`（上周期环比、监测覆盖率区分、网关对照与 MTR 留证、HTML/PDF/CSV 脱敏导出） |
+| 全量测试与 12 页 Chrome 验收 | ✅ 已通过 | 12 个 Go 包 `go test -race -count=1` 全绿；Headless Chrome 全 12 页面（含未登录公开总览、宽带测速、网络设备、质量报告）0 Console Error / 0 JS 异常 / 0 横向溢出 |
+
+## 6. 未完成项（后续阶段规划）与已知说明
+
+- **未完成（按计划归属 Phase 4）**：
+  - Phase 4：OpenAI/Ollama AI 故障分析（默认关闭、数据可追溯）、只读 MCP Server、多探针架构与多宽带质量对比。
 - **已知环境限制与注意事项**：
   1. 本机开发机无公网 IPv6 路由，公网 IPv6 探测未在公网链路实测（IPv6 代码路径已通过 `[::1]` 单元测试与双栈参数校验）；请在具备公网 IPv6 的 Linux 服务器上使用 `./scripts/verify-ipv6.sh` 完成公网 IPv6 实测。
   2. 开发机存在本地 TUN 代理网卡 (`utun4`)，因此部分测试中默认网关与外网 RTT 受代理路由影响；部署到家庭 Linux 旁路机/服务器后将直接反映物理宽带真实链路。

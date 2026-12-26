@@ -2,6 +2,22 @@
 
 All notable changes to HomeNet Monitor will be documented in this file.
 
+## [0.3.0-phase3] - 2026-12-26
+
+### Added
+- **宽带测速与 Bufferbloat 缓冲膨胀测试** (`internal/speedtest/`, `SpeedtestView.vue`):
+  - 内置纯 Go 并发 HTTP 测速，并安全适配 Speedtest CLI (Ookla/speedtest-cli) 与 iperf3（参数化无 Shell 拼接、检测工具可用性与许可声明）。
+  - 自动测速默认关闭，支持签约带宽达标率、每日流量预算上限、SNMP 高负载自动避让、早晚高峰对比，以及测速期间全站探测自动打标 `load_test_tag` 防止误报运营商故障。
+  - 实现 4 阶段 Bufferbloat 测试（空闲 / 下载满载 / 上传满载 / 上下行同时满载 RTT 增量），提供明确标注为本系统可配置评价标准的 `A+~F` 评级与 SQM / CAKE / FQ-CoDel 整形建议。
+- **网络设备 SNMP v2c/v3 与 OpenWrt/iStoreOS 适配** (`internal/snmp/`, `DevicesView.vue`):
+  - 优先采集 `IF-MIB::ifXTable` 64 位计数器、接口错误/丢弃/协商速率及 `HOST-RESOURCES-MIB` / `UCD-SNMP-MIB`（OpenWrt/iStoreOS CPU/内存/WAN 自动识别）。
+  - 精确处理设备重启（`sysUpTime` 回退）、32 位计数器回绕、清零、接口索引变化与协商速率变化；凭据经 AES-256-GCM 加密存储并脱敏展示；实时接入首页 WAN 速率 KPI、WAN 流量图与 `wan_down` 告警；无 SNMP 设备时完全独立运行。
+- **公网 IPv4/IPv6 与疑似 CGNAT 监测** (`internal/publicip/`, `DevicesView.vue`):
+  - 外部查询服务透明告知、可自定义、可关闭；自动结合离线 ASN/运营商库与路由器 WAN IP 对照判断 `public_direct` / `suspected_cgnat` / `double_nat_or_cgnat` / `unconfirmed`；支持变更历史与 `public_ip_change` 告警。
+- **周期质量报告与运营商报障专用报告** (`internal/reports/`, `ReportsView.vue`):
+  - 支持自动及按需生成日报、周报、月报及运营商报障专用报告（含本地网关对照、多外部目标对照、内嵌 SVG 图表、MTR 路径摘录、上周期环比、有效监测覆盖率与探针离线/宽带中断区分），支持默认脱敏的 HTML / PDF / CSV 一键导出。
+- SQLite Schema v3 零停机兼容迁移（`migrations_v3.sql`）及 3 条 Phase 3 默认告警规则（`public_ip_change`、`speedtest_below_80`、`wan_down`）。
+
 ## [0.2.0-phase2] - 2026-12-26
 
 ### Changed

@@ -43,7 +43,7 @@ func Load() *Config {
 		BatchSize:        getEnvInt("HOMENET_BATCH_SIZE", 200),
 		DefaultAdminPass: os.Getenv("HOMENET_ADMIN_PASSWORD"),
 		AllowCORSOrigin:  os.Getenv("HOMENET_CORS_ORIGIN"),
-		Version:          "0.2.0-phase2",
+		Version:          "0.3.0-phase3",
 	}
 }
 

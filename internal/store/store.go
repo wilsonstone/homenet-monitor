@@ -99,4 +99,34 @@ type Store interface {
 	UpdateAlertDelivery(ctx context.Context, d *model.AlertDelivery) error
 	ListAlertDeliveries(ctx context.Context, status string, limit int) ([]model.AlertDelivery, error)
 	ListPendingRetryDeliveries(ctx context.Context, nowMs int64, limit int) ([]model.AlertDelivery, error)
+
+	// Phase 3: Speedtest & Bufferbloat
+	InsertSpeedtestResult(ctx context.Context, r *model.SpeedtestResult) error
+	ListSpeedtestResults(ctx context.Context, fromMs, toMs int64, limit int) ([]model.SpeedtestResult, error)
+	DailySpeedtestBytes(ctx context.Context, dayStartMs int64) (int64, error)
+
+	// Phase 3: SNMP Devices & Samples
+	ListSNMPDevices(ctx context.Context) ([]model.SNMPDevice, error)
+	GetSNMPDevice(ctx context.Context, id int64) (*model.SNMPDevice, error)
+	CreateSNMPDevice(ctx context.Context, d *model.SNMPDevice) error
+	UpdateSNMPDevice(ctx context.Context, d *model.SNMPDevice) error
+	UpdateSNMPDeviceStatus(ctx context.Context, id int64, sysDescr, sysName string, polledAt int64, lastErr string) error
+	DeleteSNMPDevice(ctx context.Context, id int64) error
+	InsertSNMPDeviceSample(ctx context.Context, s *model.SNMPDeviceSample) error
+	QuerySNMPDeviceSamples(ctx context.Context, deviceID int64, fromMs, toMs int64, limit int) ([]model.SNMPDeviceSample, error)
+	LatestSNMPDeviceSample(ctx context.Context, deviceID int64) (*model.SNMPDeviceSample, error)
+	InsertSNMPInterfaceSamples(ctx context.Context, rows []model.SNMPInterfaceSample) error
+	QuerySNMPInterfaceSamples(ctx context.Context, deviceID int64, role string, fromMs, toMs int64, limit int) ([]model.SNMPInterfaceSample, error)
+	LatestSNMPInterfaces(ctx context.Context, deviceID int64) ([]model.SNMPInterfaceSample, error)
+	LatestWANInterfaceSample(ctx context.Context) (*model.SNMPInterfaceSample, error)
+
+	// Phase 3: Public IP & CGNAT History
+	InsertPublicIPRecord(ctx context.Context, rec *model.PublicIPRecord) error
+	LatestPublicIPRecord(ctx context.Context) (*model.PublicIPRecord, error)
+	ListPublicIPHistory(ctx context.Context, limit int) ([]model.PublicIPRecord, error)
+
+	// Phase 3: Quality & ISP Ticket Reports
+	InsertQualityReport(ctx context.Context, rep *model.QualityReport) error
+	GetQualityReport(ctx context.Context, id int64) (*model.QualityReport, error)
+	ListQualityReports(ctx context.Context, reportType string, limit int) ([]model.QualityReport, error)
 }

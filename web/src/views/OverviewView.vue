@@ -45,10 +45,15 @@
         <div class="kpi-sub">累计 {{ formatDuration(kpis?.today_outage_sec ?? 0) }}</div>
       </div>
 
-      <div class="telemetry-cell accent-dim">
+      <div class="telemetry-cell" :class="kpis?.wan_download_mbps != null ? 'accent-cyan' : 'accent-dim'">
         <div class="kpi-label">WAN 实时上下行</div>
-        <div class="kpi-value kpi-value-md" style="color: var(--hn-text-dim)">待接入 SNMP</div>
-        <div class="kpi-sub">阶段三 SNMP 与测速模块</div>
+        <div v-if="kpis?.wan_download_mbps != null" class="kpi-value kpi-value-md">
+          ↓ {{ Number(kpis.wan_download_mbps).toFixed(1) }} / ↑ {{ Number(kpis.wan_upload_mbps ?? 0).toFixed(1) }}
+        </div>
+        <div v-else class="kpi-value kpi-value-md" style="color: var(--hn-text-dim)">未配置 SNMP</div>
+        <div class="kpi-sub">
+          {{ kpis?.wan_download_mbps != null ? '单位 Mbps · 64 位 SNMP 采集' : '可在「网络设备」接入路由器' }}
+        </div>
       </div>
     </section>
 
@@ -108,6 +113,18 @@
     </section>
 
     <template v-if="app.authenticated">
+    <!-- WAN Traffic Chart (shown automatically when SNMP WAN samples exist) -->
+    <section v-if="overview?.wan_traffic?.length" class="panel">
+      <div class="panel-header">
+        <div>
+          <div class="panel-title">路由器 WAN 口实时上下行流量（SNMP 64 位计数器）</div>
+          <div class="panel-subtitle">单位 Mbps，用于关联识别上传/下载满载引发的 Bufferbloat 延迟升高</div>
+        </div>
+        <el-button size="small" link type="primary" @click="$router.push('/devices')">查看设备与接口 →</el-button>
+      </div>
+      <EChartBox :option="wanTrafficOption" height="220px" />
+    </section>
+
     <!-- Calendar Network Quality Heatmap (Date x Hour) -->
     <HeatmapCalendar :default-days="14" :targets="icmpTargets" />
 
@@ -263,6 +280,7 @@ const overview = ref<{
   health_score: HealthReport
   kpis: any
   trend: Array<{ ts: number; avg_rtt: number | null; p95_rtt: number | null; loss_rate: number }>
+  wan_traffic?: Array<{ ts: number; rx_mbps: number; tx_mbps: number }>
   region_comparison: any[]
   isp_comparison: any[]
   ip_version_comparison: any[]
@@ -388,6 +406,31 @@ const trendOption = computed<EChartsOption>(() => {
         itemStyle: { color: 'rgba(244, 63, 94, 0.72)', borderRadius: [2, 2, 0, 0] },
         data: pts.map((p) => [p.ts, p.loss_rate]),
       },
+    ],
+  }
+})
+
+const wanTrafficOption = computed<EChartsOption>(() => {
+  const isDark = app.dark
+  const textColor = isDark ? '#95a7be' : '#475569'
+  const gridColor = isDark ? 'rgba(148,168,198,0.13)' : 'rgba(100,116,139,0.2)'
+  const primary = isDark ? '#22d3ee' : '#0891b2'
+  const pts = overview.value?.wan_traffic || []
+  return {
+    animation: false,
+    grid: { top: 42, left: 48, right: 20, bottom: 26 },
+    legend: { top: 0, left: 'center', textStyle: { color: textColor, fontSize: 12 } },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: isDark ? '#141c2a' : '#ffffff',
+      borderColor: isDark ? '#2c3c54' : '#cbd5e1',
+      textStyle: { color: isDark ? '#eef3f9' : '#0c1421', fontSize: 12.5 },
+    },
+    xAxis: { type: 'time', axisLabel: { color: textColor, fontSize: 11 }, axisLine: { lineStyle: { color: gridColor } } },
+    yAxis: { type: 'value', name: 'Mbps', nameTextStyle: { color: textColor }, axisLabel: { color: textColor, fontSize: 11 }, splitLine: { lineStyle: { color: gridColor } } },
+    series: [
+      { name: 'WAN 下行 (Mbps)', type: 'line', showSymbol: false, lineStyle: { width: 2, color: primary }, itemStyle: { color: primary }, areaStyle: { color: isDark ? 'rgba(34,211,238,0.12)' : 'rgba(8,145,178,0.12)' }, data: pts.map((p) => [p.ts, p.rx_mbps]) },
+      { name: 'WAN 上行 (Mbps)', type: 'line', showSymbol: false, lineStyle: { width: 1.8, color: '#10b981' }, itemStyle: { color: '#10b981' }, data: pts.map((p) => [p.ts, p.tx_mbps]) },
     ],
   }
 })

@@ -167,6 +167,13 @@ func (e *Engine) ObserveICMP(ctx context.Context, t model.Target, m model.ICMPMe
 	st.lastResolvedIP = m.ResolvedIP
 	st.lastIPVersion = m.IPVersion
 
+	if m.LoadTestTag {
+		// Active speedtest / bufferbloat saturation: keep telemetry visible without triggering false broadband outage alarms
+		consec := st.downStreak
+		e.mu.Unlock()
+		return consec
+	}
+
 	if m.Received == 0 {
 		st.downStreak++
 		st.healthyStreak = 0

@@ -57,6 +57,21 @@ func DefaultAlertRules() []model.AlertRule {
 			Description: "MTR 检测到核心目标路径或 ASN 显著变化",
 			Severity:    "info", Enabled: true, ThresholdValue: 1, CooldownSec: 900, NotifyOnRecovery: false,
 		},
+		{
+			RuleKey: "public_ip_change", Name: "公网 IP 地址变化",
+			Description: "检测到家庭宽带公网 IPv4 或 IPv6 地址发生变更",
+			Severity:    "info", Enabled: true, ThresholdValue: 1, CooldownSec: 300, NotifyOnRecovery: false,
+		},
+		{
+			RuleKey: "speedtest_below_80", Name: "宽带测速低于签约带宽 80%",
+			Description: "下载或上传实测速率低于签约带宽的阈值百分比（默认 80%）",
+			Severity:    "warning", Enabled: true, ThresholdValue: 80.0, CooldownSec: 1800, NotifyOnRecovery: false,
+		},
+		{
+			RuleKey: "wan_down", Name: "路由器 WAN 接口 Down",
+			Description: "SNMP 监测到路由器 WAN 接口运行状态变为 Down",
+			Severity:    "critical", Enabled: true, ThresholdValue: 1, CooldownSec: 300, NotifyOnRecovery: true,
+		},
 	}
 }
 
@@ -408,6 +423,46 @@ func (m *Manager) NotifyIncident(ctx context.Context, eventType string, inc mode
 			m.ReplayPending(rCtx)
 		}()
 	}
+}
+
+// NotifyRuleEvent evaluates rule enablement/silence/maintenance/cooldown for non-incident alerts
+// (e.g. public_ip_change, speedtest_below_80, wan_down) and dispatches across configured channels.
+func (m *Manager) NotifyRuleEvent(ctx context.Context, ruleKey, eventCode, severity, title, message string, isRecovery bool) {
+	rules, _ := m.st.ListAlertRules(ctx)
+	var matched *model.AlertRule
+	for i := range rules {
+		if rules[i].RuleKey == ruleKey {
+			matched = &rules[i]
+			break
+		}
+	}
+	now := time.Now()
+	nowMs := now.UnixMilli()
+	if matched != nil {
+		if !matched.Enabled {
+			return
+		}
+		if isRecovery && !matched.NotifyOnRecovery {
+			return
+		}
+		if matched.SilencedUntil > nowMs {
+			return
+		}
+		if inMaintenanceWindow(now, matched.MaintWindowStart, matched.MaintWindowEnd) {
+			return
+		}
+		if !isRecovery && matched.CooldownSec > 0 {
+			m.mu.Lock()
+			last, ok := m.cooldownMap[ruleKey]
+			if ok && time.Since(last) < time.Duration(matched.CooldownSec)*time.Second {
+				m.mu.Unlock()
+				return
+			}
+			m.cooldownMap[ruleKey] = now
+			m.mu.Unlock()
+		}
+	}
+	m.Dispatch(ctx, eventCode, ruleKey, severity, title, message, isRecovery)
 }
 
 // Dispatch sends an alert to Web SSE and all enabled external channels (queuing failures for replay).

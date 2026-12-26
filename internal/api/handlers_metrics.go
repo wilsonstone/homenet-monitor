@@ -184,6 +184,20 @@ func (s *Server) computeOverviewCore(r *http.Request, includeDetails bool) (*ove
 		}
 	}
 
+	var wanDown, wanUp any
+	if s.snmpCol != nil {
+		if rx, tx, ok := s.snmpCol.CurrentWANMbps(); ok {
+			wanDown = rx
+			wanUp = tx
+		}
+	}
+	if wanDown == nil {
+		if latestWAN, err := s.st.LatestWANInterfaceSample(ctx); err == nil && latestWAN != nil && time.Now().UnixMilli()-latestWAN.TS <= 300_000 {
+			wanDown = latestWAN.RxMbps
+			wanUp = latestWAN.TxMbps
+		}
+	}
+
 	return &overviewCore{
 		rangeLabel:      rangeLabel,
 		fromMs:          fromMs,
@@ -206,8 +220,8 @@ func (s *Server) computeOverviewCore(r *http.Request, includeDetails bool) (*ove
 			"active_targets":    enabledCount,
 			"total_targets":     len(targets),
 			"sample_cycles":     icmpSum.SampleCycles,
-			"wan_download_mbps": nil, // Phase 3 SNMP/Speedtest
-			"wan_upload_mbps":   nil,
+			"wan_download_mbps": wanDown,
+			"wan_upload_mbps":   wanUp,
 		},
 	}, nil
 }
@@ -273,6 +287,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 	})
 	ipVerComp := buildIPVersionComparison(core.icmpRows)
 	dnsRanking := buildDNSRanking(core.dnsRows, core.targetMap)
+	wanSamples, _ := s.st.QuerySNMPInterfaceSamples(r.Context(), 0, "wan", core.fromMs, core.toMs, 600)
 
 	writeJSON(w, http.StatusOK, map[string]any{
 		"range":                 core.rangeLabel,
@@ -281,6 +296,7 @@ func (s *Server) handleOverview(w http.ResponseWriter, r *http.Request) {
 		"health_score":          core.scoreReport,
 		"kpis":                  core.kpis,
 		"trend":                 trend,
+		"wan_traffic":           wanSamples,
 		"region_comparison":     regionComp,
 		"isp_comparison":        ispComp,
 		"ip_version_comparison": ipVerComp,

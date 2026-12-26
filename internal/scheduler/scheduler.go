@@ -36,10 +36,24 @@ type Scheduler struct {
 	dnsPrevAns    map[int64][]string
 	wg            sync.WaitGroup
 
-	totalProbes   atomic.Int64
-	successProbes atomic.Int64
-	lagSumMicros  atomic.Int64
-	lagCount      atomic.Int64
+	totalProbes     atomic.Int64
+	successProbes   atomic.Int64
+	lagSumMicros    atomic.Int64
+	lagCount        atomic.Int64
+	loadTestChecker func() bool
+}
+
+func (s *Scheduler) SetLoadTestChecker(fn func() bool) {
+	s.mu.Lock()
+	s.loadTestChecker = fn
+	s.mu.Unlock()
+}
+
+func (s *Scheduler) isLoadTestActive() bool {
+	s.mu.Lock()
+	fn := s.loadTestChecker
+	s.mu.Unlock()
+	return fn != nil && fn()
 }
 
 func New(st store.Store, batcher *store.BatchWriter, engine *events.Engine, maxConcurrent int, onLive func(LiveEvent)) *Scheduler {
@@ -159,6 +173,9 @@ func (s *Scheduler) executeOne(ctx context.Context, t model.Target, scheduledAt 
 	switch t.ProbeType {
 	case "icmp":
 		m := probe.RunICMP(ctx, t)
+		if s.isLoadTestActive() {
+			m.LoadTestTag = true
+		}
 		consec := s.engine.ObserveICMP(ctx, t, m)
 		m.ConsecutiveLoss = consec
 		if m.Received > 0 {

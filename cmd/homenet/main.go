@@ -20,8 +20,12 @@ import (
 	"homenet-monitor/internal/model"
 	"homenet-monitor/internal/notify"
 	"homenet-monitor/internal/probe"
+	"homenet-monitor/internal/publicip"
+	"homenet-monitor/internal/reports"
 	"homenet-monitor/internal/retention"
 	"homenet-monitor/internal/scheduler"
+	"homenet-monitor/internal/snmp"
+	"homenet-monitor/internal/speedtest"
 	"homenet-monitor/internal/store"
 	"homenet-monitor/internal/store/sqlite"
 	"homenet-monitor/internal/sysmon"
@@ -135,10 +139,34 @@ func main() {
 	incEngine.SetSysHealthProvider(sysMon)
 	forensicsCol = forensics.NewCollector(st, sysMon)
 
-	// Background Phase 2 periodic jobs: scheduled core MTR (every 30m) + Rule 7 evening congestion check (every 15m)
+	// Phase 3: Speedtest/Bufferbloat, SNMP Devices, Public IP/CGNAT, Periodic Quality Reports
+	speedMgr := speedtest.NewManager(st, notifier, func(res model.SpeedtestResult) {
+		sseHub.Broadcast("speedtest_result", res)
+	})
+	sched.SetLoadTestChecker(speedMgr.IsLoadTestActive)
+	speedMgr.Start()
+	defer speedMgr.Stop()
+
+	snmpCol := snmp.NewCollector(st, box, notifier, func(devID int64, devS model.SNMPDeviceSample, ifaces []model.SNMPInterfaceSample) {
+		sseHub.Broadcast("snmp_sample", map[string]any{"device_id": devID, "sample": devS, "interfaces": ifaces})
+	})
+	snmpCol.Start()
+	defer snmpCol.Stop()
+	speedMgr.SetWANLoadProvider(snmpCol)
+
+	pubIPMon := publicip.NewMonitor(st, notifier, func(rec model.PublicIPRecord) {
+		sseHub.Broadcast("public_ip", rec)
+	})
+	pubIPMon.SetWANIPProvider(snmpCol)
+	pubIPMon.Start()
+	defer pubIPMon.Stop()
+
+	repGen := reports.NewGenerator(st)
+
+	// Background Phase 2 & 3 periodic jobs: scheduled core MTR + Rule 7 check + automatic daily/weekly/monthly reports
 	p2Ctx, p2Cancel := context.WithCancel(context.Background())
 	defer p2Cancel()
-	go runPhase2PeriodicJobs(p2Ctx, st, incEngine, notifier, sseHub)
+	go runPhase2PeriodicJobs(p2Ctx, st, incEngine, notifier, sseHub, repGen)
 
 	staticFS, _ := web.DistFS()
 	srv := api.NewServer(api.Dependencies{
@@ -152,6 +180,10 @@ func main() {
 		SysMon:    sysMon,
 		Forensics: forensicsCol,
 		Notifier:  notifier,
+		Speedtest: speedMgr,
+		SNMP:      snmpCol,
+		PublicIP:  pubIPMon,
+		Reports:   repGen,
 		SSE:       sseHub,
 		StaticFS:  staticFS,
 	})
@@ -191,16 +223,55 @@ func main() {
 	slog.Info("shutdown complete")
 }
 
-func runPhase2PeriodicJobs(ctx context.Context, st store.Store, eng *events.Engine, notifier *notify.Manager, sse *api.SSEHub) {
+func runPhase2PeriodicJobs(ctx context.Context, st store.Store, eng *events.Engine, notifier *notify.Manager, sse *api.SSEHub, repGen *reports.Generator) {
 	mtrTicker := time.NewTicker(30 * time.Minute)
 	ruleTicker := time.NewTicker(15 * time.Minute)
+	reportTicker := time.NewTicker(10 * time.Minute)
 	defer mtrTicker.Stop()
 	defer ruleTicker.Stop()
+	defer reportTicker.Stop()
+
+	lastDailyDay := ""
+	lastWeeklyKey := ""
+	lastMonthlyKey := ""
 
 	for {
 		select {
 		case <-ctx.Done():
 			return
+		case now := <-reportTicker.C:
+			if repGen == nil {
+				continue
+			}
+			// Auto-generate daily report at 00:05+, weekly on Monday 00:10+, monthly on 1st 00:15+
+			if now.Hour() == 0 && now.Minute() >= 5 {
+				dayKey := now.Format("2006-01-02")
+				if dayKey != lastDailyDay {
+					lastDailyDay = dayKey
+					rCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+					_, _ = repGen.Generate(rCtx, "daily", 0, 0, true)
+					cancel()
+				}
+				if now.Weekday() == time.Monday {
+					_, wk := now.ISOWeek()
+					wkKey := now.Format("2006") + "-" + string(rune('0'+wk/10)) + string(rune('0'+wk%10))
+					if wkKey != lastWeeklyKey {
+						lastWeeklyKey = wkKey
+						rCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+						_, _ = repGen.Generate(rCtx, "weekly", 0, 0, true)
+						cancel()
+					}
+				}
+				if now.Day() == 1 {
+					mKey := now.Format("2006-01")
+					if mKey != lastMonthlyKey {
+						lastMonthlyKey = mKey
+						rCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
+						_, _ = repGen.Generate(rCtx, "monthly", 0, 0, true)
+						cancel()
+					}
+				}
+			}
 		case <-ruleTicker.C:
 			rCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
 			eng.EvaluatePeriodicRules(rCtx)

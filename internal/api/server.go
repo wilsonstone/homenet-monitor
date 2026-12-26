@@ -26,8 +26,12 @@ import (
 	"homenet-monitor/internal/model"
 	"homenet-monitor/internal/notify"
 	"homenet-monitor/internal/probe"
+	"homenet-monitor/internal/publicip"
+	"homenet-monitor/internal/reports"
 	"homenet-monitor/internal/retention"
 	"homenet-monitor/internal/scheduler"
+	"homenet-monitor/internal/snmp"
+	"homenet-monitor/internal/speedtest"
 	"homenet-monitor/internal/store"
 	"homenet-monitor/internal/sysmon"
 )
@@ -43,6 +47,10 @@ type Server struct {
 	sysMon       *sysmon.Monitor
 	forensicsCol *forensics.Collector
 	notifier     *notify.Manager
+	speedMgr     *speedtest.Manager
+	snmpCol      *snmp.Collector
+	pubIPMon     *publicip.Monitor
+	repGen       *reports.Generator
 	sse          *SSEHub
 	staticFS     fs.FS
 	loginRL      *loginRateLimiter
@@ -61,6 +69,10 @@ type Dependencies struct {
 	SysMon    *sysmon.Monitor
 	Forensics *forensics.Collector
 	Notifier  *notify.Manager
+	Speedtest *speedtest.Manager
+	SNMP      *snmp.Collector
+	PublicIP  *publicip.Monitor
+	Reports   *reports.Generator
 	SSE       *SSEHub
 	StaticFS  fs.FS
 }
@@ -77,6 +89,10 @@ func NewServer(d Dependencies) *Server {
 		sysMon:       d.SysMon,
 		forensicsCol: d.Forensics,
 		notifier:     d.Notifier,
+		speedMgr:     d.Speedtest,
+		snmpCol:      d.SNMP,
+		pubIPMon:     d.PublicIP,
+		repGen:       d.Reports,
 		sse:          d.SSE,
 		staticFS:     d.StaticFS,
 		loginRL:      newLoginRateLimiter(12, 5*time.Minute),
@@ -155,6 +171,31 @@ func (s *Server) Router() http.Handler {
 			priv.Post("/alerts/replay", s.handleReplayAlerts)
 			priv.Get("/alerts/heartbeat", s.handleGetHeartbeat)
 			priv.Put("/alerts/heartbeat", s.handleSaveHeartbeat)
+
+			// Phase 3: Speedtest & Bufferbloat
+			priv.Get("/speedtest/config", s.handleGetSpeedtestConfig)
+			priv.Put("/speedtest/config", s.handleSaveSpeedtestConfig)
+			priv.Post("/speedtest/run", s.handleRunSpeedtest)
+			priv.Get("/speedtest/results", s.handleListSpeedtestResults)
+
+			// Phase 3: SNMP Devices & Interfaces
+			priv.Get("/snmp/devices", s.handleListSNMPDevices)
+			priv.Post("/snmp/devices", s.handleSaveSNMPDevice)
+			priv.Put("/snmp/devices/{id}", s.handleSaveSNMPDevice)
+			priv.Delete("/snmp/devices/{id}", s.handleDeleteSNMPDevice)
+			priv.Post("/snmp/devices/{id}/test", s.handleTestSNMPDevice)
+			priv.Get("/snmp/metrics", s.handleSNMPMetrics)
+
+			// Phase 3: Public IP & CGNAT
+			priv.Get("/publicip/status", s.handleGetPublicIPStatus)
+			priv.Put("/publicip/config", s.handleSavePublicIPConfig)
+			priv.Post("/publicip/check", s.handleCheckPublicIP)
+
+			// Phase 3: Periodic Quality Reports & ISP Ticket Mode
+			priv.Get("/reports", s.handleListQualityReports)
+			priv.Post("/reports/generate", s.handleGenerateQualityReport)
+			priv.Get("/reports/{id}", s.handleGetQualityReport)
+			priv.Get("/reports/{id}/export", s.handleExportQualityReport)
 
 			// System & Self-Monitoring
 			priv.Get("/system/info", s.handleSystemInfo)
@@ -505,6 +546,7 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 		"capabilities": map[string]any{
 			"phase1_mvp":          true,
 			"phase2_complete":     true,
+			"phase3_complete":     true,
 			"icmp_smokeping":      true,
 			"tcp_probe":           true,
 			"dns_udp_tcp_dot_doh": true,
@@ -515,10 +557,11 @@ func (s *Server) handleSystemInfo(w http.ResponseWriter, r *http.Request) {
 			"heatmap_calendar":    true,
 			"external_alerts":     true,
 			"rules_12_scenarios":  true,
-			"speedtest":           "phase3",
-			"bufferbloat":         "phase3",
-			"snmp_devices":        "phase3",
-			"public_ip_cgnat":     "phase3",
+			"speedtest":           true,
+			"bufferbloat":         true,
+			"snmp_devices":        true,
+			"public_ip_cgnat":     true,
+			"quality_reports":     true,
 			"ai_and_mcp":          "phase4",
 		},
 	})

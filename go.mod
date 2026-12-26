@@ -4,6 +4,7 @@ go 1.26.5
 
 require (
 	github.com/go-chi/chi/v5 v5.5.0
+	github.com/gosnmp/gosnmp v1.47.0
 	github.com/miekg/dns v1.1.74
 	golang.org/x/crypto v0.62.0
 	golang.org/x/net v0.65.0
