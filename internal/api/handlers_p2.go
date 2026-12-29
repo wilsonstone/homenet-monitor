@@ -124,9 +124,12 @@ func (s *Server) handleHeatmap(w http.ResponseWriter, r *http.Request) {
 		byHour[b] = a
 	}
 
-	// Count incidents per hour
+	// Count network incidents per hour (exclude L1 probe_self anomalies)
 	incidents, _ := s.st.ListIncidents(ctx, "all", fromMs, toMs, 500)
 	for _, inc := range incidents {
+		if inc.FaultType == "probe_self" {
+			continue
+		}
 		getBucket(inc.StartedAt).incidents++
 	}
 

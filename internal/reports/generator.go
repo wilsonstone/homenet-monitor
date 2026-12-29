@@ -270,16 +270,21 @@ func (g *Generator) computeWindowStats(ctx context.Context, targets []model.Targ
 		gapNote = fmt.Sprintf("有效监测覆盖率 %.1f%%，缺失时段代表探针离线/重启/刚部署，与实际宽带中断严格区分", cov)
 	}
 
-	// Incidents & outage duration
+	// Incidents & outage duration (strictly exclude L1 probe_self anomalies from network fault stats)
 	var totalOut, maxOut int64
+	networkIncCount := 0
 	faultBreak := make(map[string]int)
 	timeline := make([]map[string]any, 0, len(incidents))
 	for _, inc := range incidents {
+		if inc.FaultType == "probe_self" {
+			continue
+		}
+		networkIncCount++
 		dur := inc.DurationSec
 		if inc.Status == "open" {
 			dur = max((toMs-inc.StartedAt)/1000, 1)
 		}
-		// Only count actual network outages (not single external site or L1 probe self-issue) in outage totals
+		// Only count actual network outages (not single external site) in outage totals
 		if inc.FaultType == "wan_or_isp" || inc.FaultType == "local_network" {
 			totalOut += dur
 			if dur > maxOut {
@@ -460,7 +465,7 @@ func (g *Generator) computeWindowStats(ctx context.Context, targets []model.Targ
 		probeGapNote:     gapNote,
 		totalOutageSec:   totalOut,
 		maxOutageSec:     maxOut,
-		incidentCount:    len(incidents),
+		incidentCount:    networkIncCount,
 		avgRTT:           overall.AvgRTT,
 		p95RTT:           overall.P95RTT,
 		p99RTT:           overall.P99RTT,

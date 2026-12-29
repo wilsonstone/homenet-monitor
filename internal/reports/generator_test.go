@@ -31,11 +31,27 @@ func TestGeneratePeriodicAndISPTicketReports(t *testing.T) {
 		{TargetID: gw.ID, TS: now - 60_000, IPVersion: "ipv4", Sent: 5, Received: 5, LossRate: 0, AvgRTT: &gwRtt, RTTSamples: []float64{1.1, 1.2, 1.3, 1.2, 1.2}},
 		{TargetID: ext.ID, TS: now - 60_000, IPVersion: "ipv4", Sent: 5, Received: 4, LossRate: 20, AvgRTT: &extRtt, RTTSamples: []float64{17.0, 18.0, 19.0, 20.0}},
 	})
+	// Seed a probe_self anomaly -> must NOT be counted in report network incident_count
+	_ = st.CreateIncident(ctx, &model.Incident{
+		EventCode:   "INC-SELF-EXCL",
+		Status:      "resolved",
+		Severity:    "warning",
+		FaultType:   "probe_self",
+		LikelyLayer: "L1 Linux 探针自身",
+		Title:       "探针自身资源异常",
+		StartedAt:   now - 30_000,
+		DurationSec: 12,
+	})
 
 	gen := NewGenerator(st)
 	rep, err := gen.Generate(ctx, "isp_ticket", now-3600_000, now, true)
 	if err != nil {
 		t.Fatalf("Generate failed: %v", err)
+	}
+	if sumMap, ok := rep.Data["summary"].(map[string]any); ok {
+		if cnt, _ := sumMap["incident_count"].(int); cnt != 0 {
+			t.Fatalf("expected probe_self excluded from report incident_count, got %d", cnt)
+		}
 	}
 	if rep.ID <= 0 || !strings.HasPrefix(rep.ReportCode, "RPT-ISP-") {
 		t.Fatalf("unexpected report metadata: %+v", rep)

@@ -128,7 +128,19 @@ func TestAPIAuthAndTargetCRUDAndValidation(t *testing.T) {
 		t.Fatalf("expected 200 overview, got %d", resp.StatusCode)
 	}
 
-	// 4b. Unauthenticated /api/v1/public/overview returns aggregate status & explainable health score only
+	// 4b. Seed a probe_self incident -> must NOT count toward today_incidents or today_outage_sec
+	_ = st.CreateIncident(context.Background(), &model.Incident{
+		EventCode:   "INC-SELF-TEST",
+		Status:      "resolved",
+		Severity:    "warning",
+		FaultType:   "probe_self",
+		LikelyLayer: "L1 Linux 探针自身",
+		Title:       "探针自身异常",
+		StartedAt:   time.Now().UnixMilli() - 5000,
+		DurationSec: 10,
+	})
+
+	// Unauthenticated /api/v1/public/overview returns aggregate status & explainable health score only
 	pubResp, err := http.Get(ts.URL + "/api/v1/public/overview?range=1h")
 	if err != nil {
 		t.Fatal(err)
@@ -139,8 +151,12 @@ func TestAPIAuthAndTargetCRUDAndValidation(t *testing.T) {
 	if pubResp.StatusCode != http.StatusOK || pubBody["public_mode"] != true {
 		t.Fatalf("expected 200 public overview, got status=%d body=%+v", pubResp.StatusCode, pubBody)
 	}
-	if _, hasKpis := pubBody["kpis"]; !hasKpis {
+	kpisMap, hasKpis := pubBody["kpis"].(map[string]any)
+	if !hasKpis {
 		t.Fatalf("public overview missing kpis: %+v", pubBody)
+	}
+	if kpisMap["today_incidents"] != float64(0) || kpisMap["today_outage_sec"] != float64(0) {
+		t.Fatalf("expected probe_self excluded from today_incidents/today_outage_sec, got %+v", kpisMap)
 	}
 	if _, hasHS := pubBody["health_score"]; !hasHS {
 		t.Fatalf("public overview missing health_score: %+v", pubBody)

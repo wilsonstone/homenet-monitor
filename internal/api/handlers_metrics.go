@@ -129,19 +129,34 @@ func (s *Server) computeOverviewCore(r *http.Request, includeDetails bool) (*ove
 	dnsRows, _ := s.st.QueryDNSMetrics(ctx, 0, fromMs, toMs, 10000)
 	httpRows, _ := s.st.QueryHTTPMetrics(ctx, 0, fromMs, toMs, 10000)
 
-	// Today's incidents
+	// Today's incidents (exclude L1 probe_self anomalies from network fault stats & outage totals)
 	now := time.Now()
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location()).UnixMilli()
-	todayIncidents, _ := s.st.ListIncidents(ctx, "all", todayStart, toMs, 100)
+	todayIncidents, _ := s.st.ListIncidents(ctx, "all", todayStart, toMs, 500)
 	var recentIncidents []model.Incident
 	if includeDetails {
-		recentIncidents, _ = s.st.ListIncidents(ctx, "all", 0, 0, 15)
+		rawRecent, _ := s.st.ListIncidents(ctx, "all", 0, 0, 60)
+		recentIncidents = make([]model.Incident, 0, 15)
+		for _, inc := range rawRecent {
+			if inc.FaultType == "probe_self" {
+				continue
+			}
+			recentIncidents = append(recentIncidents, inc)
+			if len(recentIncidents) >= 15 {
+				break
+			}
+		}
 	}
 
 	var todayOutageSec int64
+	todayFaultCount := 0
 	openCritical := 0
 	openWarning := 0
 	for _, inc := range todayIncidents {
+		if inc.FaultType == "probe_self" {
+			continue
+		}
+		todayFaultCount++
 		if inc.Status == "open" {
 			todayOutageSec += max((toMs-inc.StartedAt)/1000, 1)
 			if inc.Severity == "critical" {
@@ -215,7 +230,7 @@ func (s *Server) computeOverviewCore(r *http.Request, includeDetails bool) (*ove
 			"p95_rtt":           icmpSum.P95RTT,
 			"loss_rate":         icmpSum.LossRate,
 			"avg_jitter":        icmpSum.AvgJitter,
-			"today_incidents":   len(todayIncidents),
+			"today_incidents":   todayFaultCount,
 			"today_outage_sec":  todayOutageSec,
 			"active_targets":    enabledCount,
 			"total_targets":     len(targets),
