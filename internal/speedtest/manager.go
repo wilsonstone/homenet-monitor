@@ -926,15 +926,21 @@ func (m *Manager) runSpeedtestCLI(ctx context.Context, cfg model.SpeedtestConfig
 			args = append(args, "--server-id="+cfg.SpeedtestServerID)
 		}
 	} else {
-		args = []string{"--json"}
+		args = []string{"--json", "--secure"}
 		if cfg.SpeedtestServerID != "" && validServerIDRe.MatchString(cfg.SpeedtestServerID) {
 			args = append(args, "--server", cfg.SpeedtestServerID)
 		}
 	}
 
 	cmd := exec.CommandContext(ctx, bin, args...)
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
 	out, err := cmd.Output()
 	if err != nil {
+		errDetail := strings.TrimSpace(stderr.String())
+		if errDetail != "" {
+			return fmt.Errorf("Speedtest CLI 执行失败: %s", errDetail)
+		}
 		return fmt.Errorf("Speedtest CLI 执行失败: %w", err)
 	}
 

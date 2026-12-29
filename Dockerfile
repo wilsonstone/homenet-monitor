@@ -22,7 +22,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
 
 # Stage 3: Minimal production runtime (non-root by default, minimal attack surface)
 FROM alpine:3.21
-RUN apk add --no-cache ca-certificates tzdata sqlite libcap \
+RUN apk add --no-cache ca-certificates tzdata sqlite libcap iperf3 speedtest-cli \
     && addgroup -S homenet \
     && adduser -S -G homenet homenet \
     && mkdir -p /data /data/backups \
