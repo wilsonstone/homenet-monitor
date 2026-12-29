@@ -908,16 +908,29 @@ func runHTTPUpload(ctx context.Context, rawURL string, concurrency int, dur time
 
 // --- External Speedtest CLI Adapter (Strictly parameterized, zero shell) ---
 
+func isOoklaVersionOutput(out string) bool {
+	low := strings.ToLower(out)
+	if strings.Contains(low, "speedtest-cli") || strings.Contains(low, "python") {
+		return false
+	}
+	return strings.Contains(low, "ookla")
+}
+
 func (m *Manager) runSpeedtestCLI(ctx context.Context, cfg model.SpeedtestConfig, res *model.SpeedtestResult) error {
 	bin, err := exec.LookPath("speedtest")
-	isOokla := true
 	if err != nil {
 		bin, err = exec.LookPath("speedtest-cli")
-		isOokla = false
 		if err != nil {
 			return errors.New("未检测到 speedtest 或 speedtest-cli 二进制文件。请先安装官方 Speedtest CLI 或切换为内置 HTTP 测速")
 		}
 	}
+
+	// Probe --version to accurately distinguish official Ookla CLI from Python speedtest-cli
+	// (many Linux distros including Alpine install Python speedtest-cli at both /usr/bin/speedtest and /usr/bin/speedtest-cli).
+	verCtx, verCancel := context.WithTimeout(ctx, 3*time.Second)
+	verOut, _ := exec.CommandContext(verCtx, bin, "--version").CombinedOutput()
+	verCancel()
+	isOokla := isOoklaVersionOutput(string(verOut))
 
 	var args []string
 	if isOokla {
@@ -942,6 +955,14 @@ func (m *Manager) runSpeedtestCLI(ctx context.Context, cfg model.SpeedtestConfig
 			return fmt.Errorf("Speedtest CLI 执行失败: %s", errDetail)
 		}
 		return fmt.Errorf("Speedtest CLI 执行失败: %w", err)
+	}
+	out = bytes.TrimSpace(out)
+	if len(out) == 0 {
+		errDetail := strings.TrimSpace(stderr.String())
+		if errDetail != "" {
+			return fmt.Errorf("Speedtest CLI 未返回数据: %s", errDetail)
+		}
+		return errors.New("Speedtest CLI 返回空结果，请稍后重试或切换为内置 HTTP 测速")
 	}
 
 	if isOokla {

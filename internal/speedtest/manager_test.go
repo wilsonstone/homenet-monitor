@@ -131,4 +131,12 @@ func TestSpeedtestHTTPBufferbloatBudgetAndDefer(t *testing.T) {
 	if _, err := mgr.SaveConfig(context.Background(), badCfg); err == nil {
 		t.Fatal("expected validation error for shell characters in iperf3 host")
 	}
+
+	// 6. Accurate Speedtest CLI flavor detection (Ookla vs Python speedtest-cli)
+	if isOoklaVersionOutput("speedtest-cli 2.1.3\nPython 3.12.16") {
+		t.Fatal("Python speedtest-cli must not be misidentified as Ookla CLI")
+	}
+	if !isOoklaVersionOutput("Speedtest by Ookla 1.2.0.84 (ea6b6773cf) Linux/x86_64-linux-musl") {
+		t.Fatal("Official Ookla CLI should be detected as Ookla")
+	}
 }
