@@ -72,6 +72,11 @@ func DefaultAlertRules() []model.AlertRule {
 			Description: "SNMP 监测到路由器 WAN 接口运行状态变为 Down",
 			Severity:    "critical", Enabled: true, ThresholdValue: 1, CooldownSec: 300, NotifyOnRecovery: true,
 		},
+		{
+			RuleKey: "probe_self_anomaly", Name: "探针自身资源/调度异常",
+			Description: "探针进程 CPU 超过阈值(%)、调度延迟 >500ms 或本机网卡错包突增时触发（同时降低其他诊断置信度）",
+			Severity:    "warning", Enabled: true, ThresholdValue: 85.0, ThresholdExtra: 500.0, CooldownSec: 600, NotifyOnRecovery: true,
+		},
 	}
 }
 
@@ -596,6 +601,10 @@ func ruleKeyForIncident(inc model.Incident) string {
 		return "dns_multi_fail"
 	case "route_change_degradation":
 		return "route_changed"
+	case "probe_self":
+		return "probe_self_anomaly"
+	case "evening_congestion":
+		return "latency_baseline_surge"
 	default:
 		return "consecutive_full_loss"
 	}

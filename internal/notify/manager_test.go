@@ -103,3 +103,59 @@ func TestMaintenanceWindowHelper(t *testing.T) {
 		t.Fatal("expected 03:30 inside overnight 23:00-05:00")
 	}
 }
+
+func TestProbeSelfAnomalyRuleMappingAndDisable(t *testing.T) {
+	dir := t.TempDir()
+	st, err := sqlite.Open(filepath.Join(dir, "notify_rule.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	box, err := crypto.NewBox("rule-test-key", dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	mgr := NewManager(st, box, nil)
+	ctx := context.Background()
+
+	// 1. Default rules must contain probe_self_anomaly
+	rules, err := st.ListAlertRules(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var found *model.AlertRule
+	for i := range rules {
+		if rules[i].RuleKey == "probe_self_anomaly" {
+			found = &rules[i]
+			break
+		}
+	}
+	if found == nil {
+		t.Fatalf("expected default alert rules to include probe_self_anomaly")
+	}
+
+	// 2. Incident FaultType="probe_self" must map to ruleKey "probe_self_anomaly"
+	inc := model.Incident{
+		EventCode:   "INC-SELF-0001",
+		Severity:    "warning",
+		FaultType:   "probe_self",
+		LikelyLayer: "L1 Linux 探针自身",
+		Title:       "检测到探针自身资源/调度异常（已降低其他诊断置信度）",
+		Summary:     "测试探针自身异常规则映射",
+	}
+	if got := ruleKeyForIncident(inc); got != "probe_self_anomaly" {
+		t.Fatalf("expected ruleKey probe_self_anomaly, got %q", got)
+	}
+
+	// 3. Disabling probe_self_anomaly must suppress dispatch
+	found.Enabled = false
+	if err := st.UpsertAlertRule(ctx, found); err != nil {
+		t.Fatal(err)
+	}
+	mgr.NotifyIncident(ctx, "incident_opened", inc)
+	deliveries, _ := st.ListAlertDeliveries(ctx, "all", 10)
+	if len(deliveries) != 0 {
+		t.Fatalf("expected 0 deliveries when probe_self_anomaly rule is disabled, got %d", len(deliveries))
+	}
+}

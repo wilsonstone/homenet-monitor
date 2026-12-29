@@ -71,6 +71,15 @@ func (m *Monitor) Stop() {
 }
 
 func (m *Monitor) Latest() model.SysMetric {
+	m.mu.RLock()
+	cached := m.latest
+	age := time.Since(m.lastWall)
+	m.mu.RUnlock()
+	// Return cached 30s/5s-smoothed snapshot to avoid sub-millisecond getrusage quantization spikes
+	// when called concurrently on every probe completion.
+	if cached.TS > 0 && age < 5*time.Second {
+		return cached
+	}
 	return m.collectSnapshot()
 }
 
@@ -131,6 +140,10 @@ func (m *Monitor) measureProcessCPUPct() float64 {
 		time.Duration(ru.Stime.Sec)*time.Second + time.Duration(ru.Stime.Usec)*time.Microsecond
 	now := time.Now()
 	wall := now.Sub(m.lastWall)
+	if wall < 2*time.Second && m.latest.TS > 0 {
+		// Never compute CPU % over tiny wall windows where kernel tick quantization causes >100% false spikes
+		return m.latest.CPUPct
+	}
 	prevCPU := m.lastCPU
 	m.lastCPU = cpuDur
 	m.lastWall = now
@@ -141,7 +154,13 @@ func (m *Monitor) measureProcessCPUPct() float64 {
 	if delta < 0 {
 		return 0
 	}
-	return float64(delta) / float64(wall) * 100.0
+	// Normalize against available logical CPUs so multi-core bursts stay on a 0-100% scale
+	cores := float64(max(runtime.NumCPU(), 1))
+	pct := (float64(delta) / float64(wall) * 100.0) / cores
+	if pct > 100.0 {
+		pct = 100.0
+	}
+	return pct
 }
 
 func diskFreeGB(dir string) float64 {

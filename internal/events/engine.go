@@ -454,13 +454,28 @@ func (e *Engine) evaluate(ctx context.Context, changedTarget model.Target, nowMs
 	var probeSelfReasons []string
 	if e.sysProvider != nil {
 		sm := e.sysProvider.Latest()
-		if sm.CPUPct > 85.0 {
-			probeSelfAnomalous = true
-			probeSelfReasons = append(probeSelfReasons, fmt.Sprintf("探针进程 CPU 占用过高 (%.1f%%)", sm.CPUPct))
+		cpuThresh := 85.0
+		lagThresh := 500.0
+		if rules, err := e.st.ListAlertRules(ctx); err == nil {
+			for _, r := range rules {
+				if r.RuleKey == "probe_self_anomaly" {
+					if r.ThresholdValue > 0 {
+						cpuThresh = r.ThresholdValue
+					}
+					if r.ThresholdExtra > 0 {
+						lagThresh = r.ThresholdExtra
+					}
+					break
+				}
+			}
 		}
-		if sm.ScheduleLagMs > 500.0 {
+		if sm.CPUPct > cpuThresh {
 			probeSelfAnomalous = true
-			probeSelfReasons = append(probeSelfReasons, fmt.Sprintf("探针调度延迟过高 (%.0f ms)", sm.ScheduleLagMs))
+			probeSelfReasons = append(probeSelfReasons, fmt.Sprintf("探针进程 CPU 占用过高 (%.1f%% > %.0f%%)", sm.CPUPct, cpuThresh))
+		}
+		if sm.ScheduleLagMs > lagThresh {
+			probeSelfAnomalous = true
+			probeSelfReasons = append(probeSelfReasons, fmt.Sprintf("探针调度延迟过高 (%.0f ms > %.0f ms)", sm.ScheduleLagMs, lagThresh))
 		}
 		if e.lastNICErr > 0 && sm.NICErrors-e.lastNICErr >= 20 {
 			probeSelfAnomalous = true
