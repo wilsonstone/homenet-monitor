@@ -12,6 +12,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"os/exec"
 	"regexp"
 	"sort"
@@ -916,6 +917,34 @@ func isOoklaVersionOutput(out string) bool {
 	return strings.Contains(low, "ookla")
 }
 
+func extractOoklaResultJSON(out []byte) []byte {
+	lines := strings.Split(string(out), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		ln := strings.TrimSpace(lines[i])
+		if strings.HasPrefix(ln, "{") && strings.Contains(ln, `"download"`) {
+			return []byte(ln)
+		}
+	}
+	return bytes.TrimSpace(out)
+}
+
+func writableHomeEnv() []string {
+	env := os.Environ()
+	homeDir := strings.TrimSpace(os.Getenv("HOMENET_DATA_DIR"))
+	if homeDir == "" {
+		homeDir = os.TempDir()
+	}
+	out := make([]string, 0, len(env)+1)
+	for _, kv := range env {
+		if strings.HasPrefix(kv, "HOME=") {
+			continue
+		}
+		out = append(out, kv)
+	}
+	out = append(out, "HOME="+homeDir)
+	return out
+}
+
 func (m *Manager) runSpeedtestCLI(ctx context.Context, cfg model.SpeedtestConfig, res *model.SpeedtestResult) error {
 	bin, err := exec.LookPath("speedtest")
 	if err != nil {
@@ -946,6 +975,7 @@ func (m *Manager) runSpeedtestCLI(ctx context.Context, cfg model.SpeedtestConfig
 	}
 
 	cmd := exec.CommandContext(ctx, bin, args...)
+	cmd.Env = writableHomeEnv()
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -991,7 +1021,7 @@ func (m *Manager) runSpeedtestCLI(ctx context.Context, cfg model.SpeedtestConfig
 				Location string `json:"location"`
 			} `json:"server"`
 		}
-		if err := json.Unmarshal(out, &ookla); err != nil {
+		if err := json.Unmarshal(extractOoklaResultJSON(out), &ookla); err != nil {
 			return fmt.Errorf("解析 Ookla JSON 失败: %w", err)
 		}
 		res.DownloadMbps = math.Round(float64(ookla.Download.Bandwidth)*8/1e6*100) / 100

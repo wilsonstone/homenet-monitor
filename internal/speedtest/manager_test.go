@@ -139,4 +139,10 @@ func TestSpeedtestHTTPBufferbloatBudgetAndDefer(t *testing.T) {
 	if !isOoklaVersionOutput("Speedtest by Ookla 1.2.0.84 (ea6b6773cf) Linux/x86_64-linux-musl") {
 		t.Fatal("Official Ookla CLI should be detected as Ookla")
 	}
+	// 7. Extract final result JSON even when Ookla prints EULA banner & log lines first
+	rawOokla := "=== EULA ===\nLicense acceptance recorded.\n{\"type\":\"log\",\"level\":\"error\"}\n{\"type\":\"result\",\"download\":{\"bandwidth\":62879826}}\n"
+	extracted := string(extractOoklaResultJSON([]byte(rawOokla)))
+	if !strings.HasPrefix(extracted, `{"type":"result"`) {
+		t.Fatalf("expected result JSON line, got %q", extracted)
+	}
 }
